@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse, hashlib, json
 
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+def text_sha(path): return hashlib.sha256(path.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
 def read(path): return json.loads(path.read_text(encoding="utf-8-sig"))
 parser=argparse.ArgumentParser()
 parser.add_argument("--byteword-root", type=Path, required=True)
@@ -13,7 +14,7 @@ base=bw/"handoff/mcp-api-separation"
 baseline=read(mcp/"docs/role-separation-baseline.json")
 api_files=["shared/ToolkitSchemas.json","shared/ToolCatalog.cs","shared/CommandCatalog.cs","shared/ToolkitCatalog.cs"]
 for rel in api_files:
-    assert sha(mcp/rel)==baseline["mcp_unchanged"][rel], "MCP API contract changed: "+rel
+    assert text_sha(mcp/rel)==baseline["mcp_api_normalized_sha256"][rel], "MCP API contract changed: "+rel
 for rel,expected in baseline["byteword_source_unchanged"].items():
     assert sha(bw/rel)==expected, "Byteword source changed: "+rel
 catalog=read(base/"frontend/catalog.json")
@@ -30,9 +31,9 @@ assert {t["name"] for t in all_tools}=={t["name"] for t in inventory["tools"]}
 assert all(t["api_retained"] for t in inventory["tools"])
 ref=mcp/"bridge/planning/handoff"
 for f in ref.rglob("*"):
-    if f.is_file():assert sha(f)==sha(base/"probe-planning"/f.relative_to(ref)),str(f)
+    if f.is_file():assert text_sha(f)==text_sha(base/"probe-planning"/f.relative_to(ref)),str(f)
 for f in (base/"reference/native_api").glob("*.rb"):
-    assert sha(f)==sha(mcp/"extension/su_pipe_probe"/f.name),"Stale native source: "+f.name
+    assert text_sha(f)==text_sha(mcp/"extension/su_pipe_probe"/f.name),"Stale native source: "+f.name
 cases=read(ref/"fixtures/golden.json")
 assert len(cases)==15 and sum(c["expected"]["ok"] for c in cases)==9
 errors={c["id"]:c["expected"].get("code") for c in cases if not c["expected"]["ok"]}

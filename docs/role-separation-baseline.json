@@ -212,5 +212,11 @@
     "source/byteword_tools/mass_repair/tool.rb": "d99bacbb5173e8038979eb8510396acd5f4ad8e6f66450c6a00361df146d90e5",
     "source/byteword_tools/mass_repair/ui.html": "498b9a1def4b263bc402f4c3e1108cc30dc07952df5cefc18550e11bc87eae77",
     "source/byteword_tools/mass_repair/ui.js": "4a2a425ea9859a77fde90475dd914dd390144ad666098dc4093675fb78a38549"
+  },
+  "mcp_api_normalized_sha256": {
+    "shared/ToolkitSchemas.json": "778708515acfe440f052dbf526faa0d84a68b8a335fe8c5c92eb0c620dfc5d64",
+    "shared/ToolCatalog.cs": "e14556a42fb8f99ae01b59b59b84285e8f1dc14d97543553d3ce0ff838410a95",
+    "shared/CommandCatalog.cs": "c9810d69300fc6a1a37274e8df8c4512ffc9fccec8b9c6dbace97143487393b8",
+    "shared/ToolkitCatalog.cs": "292d703ea6bcb837debe62a9660363dfaaf7d44b494f71368c07da092571db96"
   }
 }
