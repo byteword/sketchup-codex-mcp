@@ -1,0 +1,20 @@
+{
+  "format_version": "probe-tests/1",
+  "cases": [
+    {
+      "id": "valid",
+      "params": {
+        "payload_chunks": [
+          "{\"alignment\": {\"lon0\": 127, \"lat0\": 37, \"origin_mm\": [0, 0], \"mm_per_lon_degree\": 90000000, \"mm_per_lat_degree\": 111000000}, \"footprint\": {\"path\": [\"1\", \"2\"], \"ring_mm\": [[0, 0, 0], [10000, 0, 0], [10000, 10000, 0], [0, 10000, 0]]}, \"features\": []}"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "metrics": {
+          "status": "needs_relative",
+          "reason": "no_corresponding_building"
+        }
+      }
+    }
+  ]
+}

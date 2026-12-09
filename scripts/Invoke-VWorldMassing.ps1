@@ -16,7 +16,7 @@ Copy-Item -LiteralPath $probeExe -Destination (Join-Path $probeRuntime 'SketchUp
 Copy-Item -LiteralPath (Join-Path $probeRepo 'bridge/App.config') -Destination (Join-Path $probeRuntime 'VWorldQuery.exe.config') -Force
 $probeCompiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $probeHelper=Join-Path $probeRuntime 'VWorldQuery.exe'
-& $probeCompiler /nologo /codepage:65001 ("/out:"+$probeHelper) ("/reference:"+(Join-Path $probeRuntime 'SketchUpPipeProbe.exe')) /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'VWorldQuery.cs')
+& $probeCompiler /nologo /codepage:65001 ("/out:"+$probeHelper) ("/reference:"+(Join-Path $probeRuntime 'SketchUpPipeProbe.exe')) /reference:System.Web.Extensions.dll /reference:System.Web.dll (Join-Path $PSScriptRoot 'VWorldQuery.cs')
 if($LASTEXITCODE -ne 0){throw 'Query helper compilation failed'}
 if(!$Python){$Python=Join-Path $probeRepo 'dist/python-3.13.9/python.exe';if(!(Test-Path -LiteralPath $Python)){$Python=(Get-Command python -ErrorAction Stop).Source}}
 $probeArgs=@((Join-Path $PSScriptRoot 'vworld_massing.py'),'--config',(Resolve-Path -LiteralPath $Config).Path,'--probe-root',$probeRoot,'--query-helper',$probeHelper,'--mcp',(Join-Path $probeRoot 'SketchUpMcp.exe'))

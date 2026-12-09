@@ -1,0 +1,29 @@
+{
+  "format_version": "probe-technique/1",
+  "id": "geo.vworld-height-select",
+  "title": "VWorld 건물 hg 우선 높이 선택",
+  "summary": "Pure deterministic step used by sketchup_addon_height; no network or model changes.",
+  "keywords": [
+    "VWorld",
+    "height",
+    "자동화"
+  ],
+  "kind": "analyzer",
+  "entrypoint": "technique.js",
+  "input_schema": "inputs.schema.json",
+  "tests": "tests.json",
+  "runtime": "probe-js/1",
+  "output": "probe-report/1",
+  "requires": [],
+  "material_roles": [],
+  "dependencies": [],
+  "reads": [],
+  "budgets": {
+    "plan_ms": 5000,
+    "memory_mib": 64,
+    "max_nodes": 64,
+    "max_points": 4096,
+    "max_faces": 2048,
+    "max_plan_bytes": 48000
+  }
+}

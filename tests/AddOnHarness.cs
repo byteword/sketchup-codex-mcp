@@ -19,7 +19,7 @@ class AddOnHarness
         string root=Path.Combine(Path.GetTempPath(),"probe-addons-test-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(root,"AddOns","vworld"));
         try {
-            foreach(string f in new[]{"addon.json","addon.js","terrain.html"})File.Copy(Path.Combine(args[0],"AddOns","vworld",f),Path.Combine(root,"AddOns","vworld",f));
+            foreach(string f in new[]{"addon.json","addon.js","terrain.html","height.js","height.html"})File.Copy(Path.Combine(args[0],"AddOns","vworld",f),Path.Combine(root,"AddOns","vworld",f));
             Run(root).GetAwaiter().GetResult();
             using(var preview=new GeoJsonView()){preview.Size=new System.Drawing.Size(600,400);preview.SetData(previewData);using(var bmp=new System.Drawing.Bitmap(600,400))preview.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,600,400));Check(true,"polygon preview renders");}
             // Construct and switch real WinForms controls without showing a user window.
@@ -135,7 +135,7 @@ class AddOnHarness
         p=svc.Load("vworld");svc.SaveSettings(p,false,new Dictionary<string,string>(),new HashSet<string>{"api_key"});
         Check(Lib.Str(Lib.Obj(svc.ReadSettings("vworld")["secrets"]),"api_key")=="","credential delete");
         bool traversal=false;try{svc.Load("../vworld");}catch{traversal=true;}Check(traversal,"path traversal denied");
-        Check(AddOnCatalog.List().Length==2,"generic MCP tool catalog");
+        Check(AddOnCatalog.List().Length==3,"generic MCP tool catalog");
         AddOnCatalog.Validate("sketchup_addon_query",Lib.Map("addon_id","vworld","inputs",input));
         bool secretArg=false;try{AddOnCatalog.Validate("sketchup_addon_query",Lib.Map("addon_id","vworld","inputs",input,"key","bad"));}catch{secretArg=true;}Check(secretArg,"MCP secret argument rejected");
         var endless=new AddOnPackage {Source="function prepare(x){while(true){}}"};

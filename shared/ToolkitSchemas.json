@@ -160,7 +160,7 @@
     }
   },
   "sketchup_component": {
-    "description": "Convert groups to components, explode explicit groups/components, replace component definitions, create instances of an existing definition, or update definition name/description. Definition metadata affects all occurrences. Recursive definitions and glued targets are rejected; shared edits require explicit affect_all_instances=true. Required options: convert/explode: entity_ids; replace: entity_ids,definition_id; instantiate: definition_id,origin_mm; metadata: definition_id,affect_all_instances=true plus name/description. definition_id is a model-session-local definition:<entityID> returned by get_resources/get_entity_info, not a drawing persistent ID. Query fresh after model switching.",
+    "description": "Convert groups to components, explode explicit groups/components, replace component definitions, create instances of an existing definition, or update definition name/description. Definition metadata affects all occurrences. Recursive definitions and glued targets are rejected; shared edits require explicit affect_all_instances=true. Required options: convert/explode: entity_ids; replace: entity_ids,definition_id; instantiate: definition_id,origin_mm; metadata: definition_id,affect_all_instances=true plus name/description. definition_id is a model-session-local definition:<entityID> returned by get_resources/get_entity_info, not a drawing persistent ID. Query fresh after model switching. Optional target_path edits nested objects at UI root; edit_scope=definition explicitly permits edits across all shared ancestor occurrences. Default unique rejects shared ancestors.",
     "read": false,
     "schema": {
       "type": "object",
@@ -253,6 +253,24 @@
           },
           "required": [],
           "additionalProperties": false
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "description": "Absolute parent path; requires UI root. Parents remain intact."
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
         }
       },
       "required": [
@@ -468,7 +486,7 @@
     }
   },
   "sketchup_edit_geometry": {
-    "description": "Edit explicit raw children of one direct group/component. Unique definition required, or explicit affect_all_instances=true for shared components; this edits their definition for all occurrences. Shared groups still require make_unique. Add points/lines/faces, erase raw items, move construction points or edge endpoints, regenerate bounded faces, reverse faces, assign front/back materials, soften/smooth or unsoften edges, dissolve only coplanar internal edges. Edge deletion can remove adjacent faces. IDs/paths become stale after topology edits. No implicit edit-context changes. Required options: add_points/add_lines/add_face: points_mm; move_vertices: vertex_moves(edge_id,endpoint=start/end,position_mm); others: entity_ids. move_points also delta_mm. properties: material/back_material(null clears),hidden. soften: optional angle_degrees default30, only two-face edges within angle. simplify: only untextured matching coplanar face pairs; verifies total area. Omit container_id to edit raw geometry directly in the current edit context, including model root, without grouping. Shared edit ancestors remain rejected. Current context budget2048 direct entities.",
+    "description": "Edit explicit raw children of one direct group/component. Unique definition required, or explicit affect_all_instances=true for shared components; this edits their definition for all occurrences. Shared groups still require make_unique. Add points/lines/faces, erase raw items, move construction points or edge endpoints, regenerate bounded faces, reverse faces, assign front/back materials, soften/smooth or unsoften edges, dissolve only coplanar internal edges. Edge deletion can remove adjacent faces. IDs/paths become stale after topology edits. No implicit edit-context changes. Required options: add_points/add_lines/add_face: points_mm; move_vertices: vertex_moves(edge_id,endpoint=start/end,position_mm); others: entity_ids. move_points also delta_mm. properties: material/back_material(null clears),hidden. soften: optional angle_degrees default30, only two-face edges within angle. simplify: only untextured matching coplanar face pairs; verifies total area. Omit container_id to edit raw geometry directly in the current edit context, including model root, without grouping. Shared edit ancestors remain rejected. Current context budget2048 direct entities. Optional target_path edits nested objects at UI root; edit_scope=definition explicitly permits edits across all shared ancestor occurrences. Default unique rejects shared ancestors.",
     "read": false,
     "schema": {
       "type": "object",
@@ -636,6 +654,24 @@
           },
           "required": [],
           "additionalProperties": false
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "description": "Absolute parent path; requires UI root. Parents remain intact."
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
         }
       },
       "required": [
@@ -650,7 +686,7 @@
     }
   },
   "sketchup_mirror_entities": {
-    "description": "Reflect up to25 explicit groups/components about a model-axis plane through pivot_mm. Preserves component sharing. One Undo operation; mirrored normals/handedness are inherent to reflection.",
+    "description": "Reflect up to25 explicit groups/components about a model-axis plane through pivot_mm. Preserves component sharing. One Undo operation; mirrored normals/handedness are inherent to reflection. Optional target_path edits nested objects at UI root; edit_scope=definition explicitly permits edits across all shared ancestor occurrences. Default unique rejects shared ancestors.",
     "read": false,
     "schema": {
       "type": "object",
@@ -716,6 +752,24 @@
             "X",
             "Y",
             "Z"
+          ]
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "description": "Absolute parent path; requires UI root. Parents remain intact."
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
           ]
         }
       },
@@ -1507,7 +1561,7 @@
     }
   },
   "sketchup_entity_attributes": {
-    "description": "Set or delete one custom attribute on a direct drawing entity. Shared edit ancestors and locked targets are rejected. value_json is a scalar/array JSON value; object metadata can be stored as a JSON string. Uses one Undo.",
+    "description": "Set or delete one custom attribute on a direct drawing entity. Shared edit ancestors and locked targets are rejected. value_json is a scalar/array JSON value; object metadata can be stored as a JSON string. Uses one Undo. Optional target_path edits nested objects at UI root; edit_scope=definition explicitly permits edits across all shared ancestor occurrences. Default unique rejects shared ancestors.",
     "read": false,
     "schema": {
       "type": "object",
@@ -1580,6 +1634,24 @@
           },
           "required": [],
           "additionalProperties": false
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "description": "Absolute parent path; requires UI root. Parents remain intact."
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
         }
       },
       "required": [
@@ -2167,7 +2239,7 @@
     }
   },
   "sketchup_component_behavior": {
-    "description": "Configure definition-wide opening, gluing, camera-facing and scale-handle behavior, or glue/unglue a direct component to a root face. Configure requires affect_all_instances=true. Opening is face cutting, not a wall-thickness Boolean.",
+    "description": "Configure definition-wide opening, gluing, camera-facing and scale-handle behavior, or glue/unglue a direct component to a root face. Configure requires affect_all_instances=true. Opening is face cutting, not a wall-thickness Boolean. Optional target_path edits nested objects at UI root; edit_scope=definition explicitly permits edits across all shared ancestor occurrences. Default unique rejects shared ancestors.",
     "read": false,
     "schema": {
       "type": "object",
@@ -2261,6 +2333,24 @@
           },
           "required": [],
           "additionalProperties": false
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "description": "Absolute parent path; requires UI root. Parents remain intact."
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
         }
       },
       "required": [
@@ -3475,6 +3565,1023 @@
         "command_id",
         "expected_context",
         "action",
+        "options"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "sketchup_component_edit": {
+    "description": "Edit explicit groups/components without exploding parents. partition separates selected components into one shared new definition; all selected must share one original definition. resize sets size_mm along the world-scaled INSTANCE axes with anchor fractions [0..1]; reset_scale removes local scale magnitudes keeping anchor. Both require scope=instance. set_axes changes definition origin/axes while preserving all placements. bake_scale embeds reference instance local scale in definition while compensating placements. Definition edits scope=instance isolate each target, selected isolate targets together, definition affects all instances. set_axes options origin_mm,xaxis,yaxis are in OLD DEFINITION coordinates; other length inputs mm. No shear for dimension/scale edits. Shared/locked ancestors guarded, one Undo. Rediscover child IDs after partition/definition copies.",
+    "read": false,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "model_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F-]{36}:[1-9][0-9]{0,9}$",
+          "maxLength": 48
+        },
+        "expected_context": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "ui_updates": {
+          "type": "string",
+          "enum": [
+            "defer",
+            "normal"
+          ],
+          "default": "defer",
+          "description": "Native model operations only: defer suppresses intermediate UI/Outliner updates and requests one refresh after commit/abort. normal allows normal updates. No persistent freeze/tray visibility changes. Not applicable to camera/scenes."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "partition",
+            "resize",
+            "set_axes",
+            "reset_scale",
+            "bake_scale"
+          ]
+        },
+        "entity_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 1,
+          "maxItems": 25
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "instance",
+            "selected",
+            "definition"
+          ]
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32,
+          "description": "Absolute parent path; requires UI root. Parents remain intact."
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "size_mm": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000.0
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "anchor": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "origin_mm": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000000.0,
+                "maximum": 1000000000.0
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "xaxis": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000000.0,
+                "maximum": 1000000000.0
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "yaxis": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000000.0,
+                "maximum": 1000000000.0
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "session_id",
+        "model_id",
+        "command_id",
+        "expected_context",
+        "action",
+        "entity_ids",
+        "options"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "sketchup_get_dynamic_component": {
+    "description": "Read a Dynamic Component and bounded nested children, instance/definition/effective dynamic_attributes, authored formulas, options and engine availability. No permission or redraw. Native stored length values generally inches; formulas retain declared units. Complete/truncated flags report limits. Repeat with a child path for omitted content.",
+    "read": true,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "model_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "instance_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "max_depth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "session_id",
+        "model_id",
+        "instance_path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "sketchup_dynamic_component": {
+    "description": "Author or edit Dynamic Components at UI root, with full instance_path. Actions create/set_values/set_formulas/configure/redraw. Each update path is relative to root and name identifies an attribute. set_values preserves authored formulas by rejecting literal writes to formula-driven attributes. set_formulas accepts formula=null to remove override, optional formula_units. create/configure need storage=definition, may set value/formula/access/label/list options/kind. length values/options are converted from length_unit (default mm) to native inches; formulas are preserved, not evaluated by MCP. Shared definition/ancestor edits need affect_all_instances=true; make unique first for a single copy. Redraw defaults true and requires an enabled compatible DC engine exposing internal redraw; false stores attributes only. Dynamic redraw is excluded from atomic batches. Engine return does not certify formulas: inspect resulting attributes/geometry. With affect_all_instances=true, redraw also covers other assemblies containing changed definitions (max 25 roots). Boolean values store as 1/0; Korean list labels use native DC encoding. Child paths may change. Live Components excluded. Fresh command ID, local permission, dry_run preflight and result lookup after timeout.",
+    "read": false,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "model_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F-]{36}:[1-9][0-9]{0,9}$",
+          "maxLength": 48
+        },
+        "expected_context": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "ui_updates": {
+          "type": "string",
+          "enum": [
+            "defer",
+            "normal"
+          ],
+          "default": "defer",
+          "description": "Native model operations only: defer suppresses intermediate UI/Outliner updates and requests one refresh after commit/abort. normal allows normal updates. No persistent freeze/tray visibility changes. Not applicable to camera/scenes."
+        },
+        "instance_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "set_values",
+            "set_formulas",
+            "configure",
+            "redraw"
+          ]
+        },
+        "storage": {
+          "type": "string",
+          "enum": [
+            "instance",
+            "definition"
+          ]
+        },
+        "affect_all_instances": {
+          "type": "boolean"
+        },
+        "redraw": {
+          "type": "boolean"
+        },
+        "length_unit": {
+          "type": "string",
+          "enum": [
+            "mm",
+            "cm",
+            "m",
+            "in"
+          ]
+        },
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "maxLength": 19
+                },
+                "minItems": 0,
+                "maxItems": 16
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+                "maxLength": 64
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ],
+                "maxLength": 2048,
+                "minimum": -1000000000.0,
+                "maximum": 1000000000.0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "length",
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "formula": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "formula_units": {
+                "type": "string",
+                "enum": [
+                  "INCHES",
+                  "CENTIMETERS",
+                  "FLOAT",
+                  "STRING"
+                ]
+              },
+              "access": {
+                "type": "string",
+                "enum": [
+                  "NONE",
+                  "VIEW",
+                  "TEXTBOX",
+                  "LIST"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "value": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ],
+                      "maxLength": 2048,
+                      "minimum": -1000000000.0,
+                      "maximum": 1000000000.0
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 64
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "session_id",
+        "model_id",
+        "command_id",
+        "expected_context",
+        "instance_path",
+        "action"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "sketchup_project_surface": {
+    "description": "Create a new triangulated surface from a horizontal XY outline, preserving every source. mode=profile combines outline with a monotonic XZ/YZ height chain or upper silhouette of a vertical face; splits at profile breaks. mode=surface projects in Z onto explicit existing face paths or triangle coordinates, clipping at every target edge. Choose exactly one outline_mm/outline_path(single face)/outline_paths(closed edge chain). Profile requires one profile_mm/profile_paths(open edges)/profile_path(vertical face). Surface requires one surface_paths/surface_triangles_mm. Reject holes, layered/overlapping target faces, vertical targets, missing coverage and projections behind direction. All paths absolute persistent ID arrays; all coordinates model mm. New isolated group; one Undo; dry_run has bounds/counts. UI root required, target_path optionally places output inside a unique or explicitly shared parent. Shared parents require edit_scope=definition. Max8192 triangles/6s native budget. Rediscover result IDs; no source erasing.",
+    "read": false,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "model_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F-]{36}:[1-9][0-9]{0,9}$",
+          "maxLength": 48
+        },
+        "expected_context": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "ui_updates": {
+          "type": "string",
+          "enum": [
+            "defer",
+            "normal"
+          ],
+          "default": "defer",
+          "description": "Native model operations only: defer suppresses intermediate UI/Outliner updates and requests one refresh after commit/abort. normal allows normal updates. No persistent freeze/tray visibility changes. Not applicable to camera/scenes."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "profile",
+                "surface"
+              ]
+            },
+            "outline_mm": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000000000.0,
+                  "maximum": 1000000000.0
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 3,
+              "maxItems": 64
+            },
+            "outline_path": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "maxLength": 19
+              },
+              "minItems": 1,
+              "maxItems": 32
+            },
+            "outline_paths": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "maxLength": 19
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "minItems": 1,
+              "maxItems": 64
+            },
+            "profile_axis": {
+              "type": "string",
+              "enum": [
+                "X",
+                "Y"
+              ]
+            },
+            "profile_mm": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000000000.0,
+                  "maximum": 1000000000.0
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 2,
+              "maxItems": 64
+            },
+            "profile_paths": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "maxLength": 19
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "minItems": 1,
+              "maxItems": 64
+            },
+            "profile_path": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "maxLength": 19
+              },
+              "minItems": 1,
+              "maxItems": 32
+            },
+            "surface_paths": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "maxLength": 19
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "minItems": 1,
+              "maxItems": 64
+            },
+            "surface_triangles_mm": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -1000000000.0,
+                    "maximum": 1000000000.0
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 1,
+              "maxItems": 256
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "both",
+                "up",
+                "down"
+              ]
+            },
+            "smooth": {
+              "type": "boolean"
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "session_id",
+        "model_id",
+        "command_id",
+        "expected_context",
+        "name",
+        "options"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "sketchup_create_spiral": {
+    "description": "Create a model-Z spiral/helix, ramp/chute ribbon, horizontal stair treads or closed helical thread rib in a new group. radius_start/end can vary linearly by angle. pitch_mm is signed rise per turn; alternatively slope_degrees holds angle against horizontal path arc length even when radius changes. Default pitch0 is flat. kind=curve defaults radius1000mm,turns1,segments_per_turn48. ribbon uses radial width(default300), cross_slope or custom section_mm=[radial_offset,height] open profile; thickness>0 closes a vertically thickened section. stairs uses steps(default16), tread_segments4,thickness40 and requires rise per step>thickness. thread uses triangular section(depth20,height0.6*pitch) or custom closed section; creates rib only, not a screw core or Boolean union. ccw/cw viewed from +Z. Reject axis crossing and adjacent turn overlap; bounded8192 triangles/2048 longitudinal segments/6s native budget. All mm, UI root, target_path optional, sources retained, dry_run counts/bounds and one Undo.",
+    "read": false,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "model_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F-]{36}:[1-9][0-9]{0,9}$",
+          "maxLength": 48
+        },
+        "expected_context": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "ui_updates": {
+          "type": "string",
+          "enum": [
+            "defer",
+            "normal"
+          ],
+          "default": "defer",
+          "description": "Native model operations only: defer suppresses intermediate UI/Outliner updates and requests one refresh after commit/abort. normal allows normal updates. No persistent freeze/tray visibility changes. Not applicable to camera/scenes."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "curve",
+                "ribbon",
+                "stairs",
+                "thread"
+              ]
+            },
+            "origin_mm": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000000.0,
+                "maximum": 1000000000.0
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "radius_start_mm": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000000.0
+            },
+            "radius_end_mm": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000000.0
+            },
+            "turns": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 20
+            },
+            "start_degrees": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "handedness": {
+              "type": "string",
+              "enum": [
+                "ccw",
+                "cw"
+              ]
+            },
+            "pitch_mm": {
+              "type": "number",
+              "minimum": -1000000.0,
+              "maximum": 1000000.0
+            },
+            "slope_degrees": {
+              "type": "number",
+              "minimum": -80,
+              "maximum": 80
+            },
+            "segments_per_turn": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 256
+            },
+            "width_mm": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000000.0
+            },
+            "thickness_mm": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000.0
+            },
+            "cross_slope_degrees": {
+              "type": "number",
+              "minimum": -80,
+              "maximum": 80
+            },
+            "section_mm": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000000.0,
+                  "maximum": 1000000.0
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "minItems": 2,
+              "maxItems": 16
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512
+            },
+            "tread_segments": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "thread_depth_mm": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000000.0
+            },
+            "thread_height_mm": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000000.0
+            },
+            "smooth": {
+              "type": "boolean"
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "session_id",
+        "model_id",
+        "command_id",
+        "expected_context",
+        "name",
+        "options"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "sketchup_create_bezier": {
+    "description": "Create a sampled Bezier curve or tensor-product Bezier surface from numeric control points or existing straight control edges. curve: choose control_points_mm(2..16) or control_paths(one unbranched open edge chain), segments default48. surface: choose rectangular control_grid_mm(2..8 rows/columns) or control_rows(each row an edge chain); segments_u/v default16,max64. Sources preserved. Edge input is ordered by connectivity, with first edge endpoint preferred; otherwise lexicographic endpoint. For surfaces give consistent row directions or use numeric grid for explicit control. reverse reverses curve order or surface row order. Controls are handles, generally not points on the curve. Curves are native segmented Curve objects; surfaces are triangle meshes, not analytic NURBS or interpolating splines. Reject degenerate samples, disconnected/branched inputs and excessive budgets. All coordinates model mm, source paths absolute; UI root, target_path optional; new group, dry_run counts/bounds, one Undo.",
+    "read": false,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "model_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "command_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F-]{36}:[1-9][0-9]{0,9}$",
+          "maxLength": 48
+        },
+        "expected_context": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "ui_updates": {
+          "type": "string",
+          "enum": [
+            "defer",
+            "normal"
+          ],
+          "default": "defer",
+          "description": "Native model operations only: defer suppresses intermediate UI/Outliner updates and requests one refresh after commit/abort. normal allows normal updates. No persistent freeze/tray visibility changes. Not applicable to camera/scenes."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "target_path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "edit_scope": {
+          "type": "string",
+          "enum": [
+            "unique",
+            "definition"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "curve",
+                "surface"
+              ]
+            },
+            "control_points_mm": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000000000.0,
+                  "maximum": 1000000000.0
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 2,
+              "maxItems": 16
+            },
+            "control_paths": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "maxLength": 19
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "minItems": 1,
+              "maxItems": 64
+            },
+            "control_grid_mm": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -1000000000.0,
+                    "maximum": 1000000000.0
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "minItems": 2,
+                "maxItems": 8
+              },
+              "minItems": 2,
+              "maxItems": 8
+            },
+            "control_rows": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$",
+                    "maxLength": 19
+                  },
+                  "minItems": 1,
+                  "maxItems": 32
+                },
+                "minItems": 1,
+                "maxItems": 64
+              },
+              "minItems": 2,
+              "maxItems": 8
+            },
+            "reverse": {
+              "type": "boolean"
+            },
+            "segments": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 2048
+            },
+            "segments_u": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "segments_v": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "smooth": {
+              "type": "boolean"
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "session_id",
+        "model_id",
+        "command_id",
+        "expected_context",
+        "name",
         "options"
       ],
       "additionalProperties": false

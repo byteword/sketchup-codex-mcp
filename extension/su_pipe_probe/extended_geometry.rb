@@ -32,7 +32,7 @@ module SUPipeProbe
           fail_command('invalid_geometry','Arc bulge too small') if bulge.abs<0.01
           points=[a,add(mul(add(a,b),0.5),mul(unit(cross(n,chord)),bulge)),b]
         end
-        arc=arc_three(points); count=segments(o.fetch('segments',24)); points=curve_points(arc,count)
+        count=segments(o.fetch('segments',24)); planned=planner_call('arc_curve',points,count);arc=planned['arc'];points=planned['points']
       when 'offset'
         o=options(args,%w[points_mm distance_mm]); distance=finite_number(o['distance_mm'],-1_000_000,1_000_000)
         points=offset_polygon(point_list(o['points_mm'],3,64),distance)
@@ -55,10 +55,10 @@ module SUPipeProbe
       return raw_geometry(kind,points,arc,count,dry) if drawing_grouping(args,!faces.nil? || kind=='sweep')=='none'
       data=checked('dry_run'=>dry,'undoable'=>!dry,'kind'=>kind,'planned'=>{'point_count'=>points.length,'face_count'=>faces && faces.length,'sampled_points_mm'=>points.length<=128 ? points : nil})
       return data if dry
-      edit=invertible(@model.edit_transform); origin=points.first
+      edit=invertible(edit_transform); origin=points.first
       local=lambda { |p| sub(p,origin).map { |x| x/25.4 } }
       operation('Create '+kind) do
-        group=@model.active_entities.add_group; validate_created(group,'Group',[])
+        group=edit_entities.add_group; validate_created(group,'Group',[])
         collection=group.entities
         if faces
           faces.each { |indices| fail_command('geometry_failed','Could not create mesh face') unless collection.add_face(indices.map { |i| local.call(points[i]) }) }
@@ -99,8 +99,9 @@ module SUPipeProbe
       shared=group.definition.instances.length>1
       fail_command('shared_definition','Make the container unique or explicitly confirm shared component editing') if shared && !(affect_all && group.typename=='ComponentInstance')
       fail_command('entity_locked','A shared component occurrence is locked') if shared && group.definition.instances.any?(&:locked?)
+      definitions_editable!([group.definition])
       fail_command('geometry_too_large','Container exceeds2048 direct entities') if group.definition.entities.length>2048
-      [group,group.definition.entities,invertible(@model.edit_transform*group.transformation)]
+      [group,group.definition.entities,invertible(edit_transform*group.transformation)]
     end
     def raw_targets(collection,values,types)
       ids(values,128)
@@ -115,7 +116,7 @@ module SUPipeProbe
       if args.key?('container_id')
         group,collection,world=geometry_container(args['container_id'],args.fetch('affect_all_instances',false))
       else
-        editable([]);group=nil;collection=@model.active_entities;world=invertible(@model.edit_transform)
+        editable([]);group=nil;collection=edit_entities;world=invertible(edit_transform)
         fail_command('invalid_arguments','Direct editing cannot override shared ancestor protection') if args.fetch('affect_all_instances',false)!=false
         fail_command('geometry_too_large','Current drawing context exceeds2048 direct entities') if collection.length>2048
       end

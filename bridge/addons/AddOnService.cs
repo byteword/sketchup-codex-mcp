@@ -13,7 +13,7 @@ namespace SketchUpPipeProbe
 {
     public sealed class AddOnPackage
     {
-        public string Id,Source,Hash,ViewerSource;
+        public string Id,Source,Hash,ViewerSource,WorkflowViewer;
         public Dictionary<string,object> Manifest;
         public override string ToString(){return Lib.Str(Manifest,"name")+" ("+Id+")";}
     }
@@ -23,8 +23,14 @@ namespace SketchUpPipeProbe
         readonly object settingsLock=new object();
         readonly SemaphoreSlim gate=new SemaphoreSlim(2,2);
         internal Func<Uri,CancellationToken,Task<string>> Fetch=Download;
-        public AddOnService():this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"AddOns"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SketchUpCodexMcp","AddOns")){}
+        public AddOnService():this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"AddOns"),DefaultSettings()){}
+        static string DefaultSettings(){
+#if PROBE_TEST
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-addons-"+System.Diagnostics.Process.GetCurrentProcess().Id);
+#else
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SketchUpCodexMcp","AddOns");
+#endif
+        }
         public AddOnService(string root,string settingsRoot){Root=Path.GetFullPath(root);SettingsRoot=Path.GetFullPath(settingsRoot);}
         [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
         struct FindData {
@@ -61,7 +67,7 @@ namespace SketchUpPipeProbe
             string dir=Path.Combine(Root,id), manifest=ReadBounded(Path.Combine(dir,"addon.json"),16384);
             var m=Lib.Parse(manifest);
             string api=Lib.Str(m,"api_version");
-            if((api!="probe-addon/1" && api!="probe-addon/2") || Lib.Str(m,"id")!=id)throw new ArgumentException("Unsupported add-on manifest");
+            if((api!="probe-addon/1" && api!="probe-addon/2" && api!="probe-addon/3") || Lib.Str(m,"id")!=id)throw new ArgumentException("Unsupported add-on manifest");
             ValidateEndpoint(Lib.Str(m,"endpoint"));
             if(m.ContainsKey("endpoints")) {
                 var endpoints=Lib.Obj(m["endpoints"]);
@@ -91,8 +97,15 @@ namespace SketchUpPipeProbe
                 string file=Lib.Id(m,"viewer_file","[a-z][a-z0-9-]{0,39}\\.html");
                 viewer=ReadBounded(Path.Combine(dir,file),65536);
             }
-            var hashInput=Lib.Map("manifest",m,"source",source);if(viewer!=null)hashInput["viewer"]=viewer;
-            return new AddOnPackage {Id=id,Manifest=m,Source=source,ViewerSource=viewer,Hash=Lib.Digest(hashInput)};
+            string workflowViewer=null;
+            if(m.ContainsKey("height_workflow")) {
+                if(api!="probe-addon/3")throw new ArgumentException("Height workflow requires probe-addon/3");
+                var wf=Lib.Obj(m["height_workflow"]);
+                source+="\n"+ReadBounded(Path.Combine(dir,Lib.Id(wf,"source","[a-z][a-z0-9-]{0,39}\\.js")),65536);
+                workflowViewer=ReadBounded(Path.Combine(dir,Lib.Id(wf,"viewer","[a-z][a-z0-9-]{0,39}\\.html")),65536);
+            }
+            var hashInput=Lib.Map("manifest",m,"source",source);if(viewer!=null)hashInput["viewer"]=viewer;if(workflowViewer!=null)hashInput["workflow_viewer"]=workflowViewer;
+            return new AddOnPackage {Id=id,Manifest=m,Source=source,ViewerSource=viewer,WorkflowViewer=workflowViewer,Hash=Lib.Digest(hashInput)};
         }
         static void ValidateEndpoint(string url) {
             var endpoint=new Uri(url);
@@ -120,6 +133,8 @@ namespace SketchUpPipeProbe
                     "version",Lib.Str(p.Manifest,"version"),"endpoint",Lib.Str(p.Manifest,"endpoint"),"inputs",p.Manifest["inputs"],
                     "endpoints",Lib.Get(p.Manifest,"endpoints",Lib.Map()),"operations",Lib.Get(p.Manifest,"operations",Lib.Map()),
                     "interactive_viewer",p.ViewerSource!=null,
+                    "height_workflow",p.WorkflowViewer!=null,
+                    "height_workflow_transport",p.WorkflowViewer==null?null:Lib.Map("tool","sketchup_addon_height","legacy_tool","sketchup_addon_query","legacy_operation","height_workflow","actions",new[]{"configure","query","get","cancel","viewer"}),
                     "enabled",Lib.Bool(s,"enabled") && Lib.Str(s,"approved_hash")==p.Hash,"source_hash",p.Hash,
                     "configuration_required",!Ready(p,s));}
                 catch {return (object)Lib.Map("addon_id",id,"enabled",false,"error","Add-on or settings invalid/unreadable");}
@@ -226,6 +241,12 @@ namespace SketchUpPipeProbe
                 byte[] bytes=Lib.Utf8.GetBytes(p.ViewerSource);stream.Write(bytes,0,bytes.Length);
             }
             return file;
+        }
+        internal AddOnPackage ApprovedHeight(string id) {
+            var p=Load(id);var s=ReadSettings(id);
+            if(p.WorkflowViewer==null || !Lib.Bool(s,"enabled") || Lib.Str(s,"approved_hash")!=p.Hash || !Ready(p,s))
+                throw new ArgumentException("Enable/configure this height workflow source in Probe AddOns settings");
+            return p;
         }
         internal static Task<object> Script(AddOnPackage p,string stage,object input,CancellationToken token) {
             return LibraryWorker.RunAsync(Lib.Map("kind","addon","source",p.Source,"stage",stage,"input",input,"timeout_ms",1000,"memory_mib",32),token);

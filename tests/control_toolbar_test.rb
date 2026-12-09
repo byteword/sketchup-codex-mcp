@@ -93,13 +93,13 @@ class ControlToolbarTest < Minitest::Test
   def jobs(*ids)
     @session.receive(@session.envelope('bridge_state','library_jobs'=>ids.map { |id| {'job_id'=>id,'model_id'=>@panel.metadata['model_id'],'stage'=>'plan'} }))
   end
-  def test_initial_four_buttons_and_no_information_popup
-    assert_equal %w[connection permission stop info],@commands.keys
-    assert_equal 4,@toolbar.toolbar.items.length
+  def test_initial_five_buttons_and_no_information_popup
+    assert_equal %w[connection permission stop tools info],@commands.keys
+    assert_equal 5,@toolbar.toolbar.items.length
     assert @toolbar.toolbar.shown
     assert_empty UI.dialogs
     assert disabled?('permission');assert disabled?('stop')
-    assert_match(/disconnected.svg$/,@commands['connection'].small_icon)
+    assert_match(/connection.svg$/,@commands['connection'].small_icon)
   end
   def test_restore_hidden_toolbar_preference
     UI.last_state=TB_HIDDEN
@@ -107,13 +107,13 @@ class ControlToolbarTest < Minitest::Test
     assert other.toolbar.restored
     refute other.toolbar.shown
   end
-  def test_connection_and_permission_colors_without_dialog
+  def test_connection_and_permission_state_without_icon_swaps
     granted
-    assert_match(/connected.svg$/,@commands['connection'].small_icon)
-    assert_match(/permission_mcp.svg$/,@commands['permission'].small_icon)
+    assert_match(/connection.svg$/,@commands['connection'].small_icon)
+    assert_match(/permission.svg$/,@commands['permission'].small_icon)
     lease=@session.lease
     click('permission');assert_nil @session.lease
-    assert_match(/permission_user.svg$/,@commands['permission'].small_icon)
+    assert_match(/permission.svg$/,@commands['permission'].small_icon)
     click('permission');refute_equal lease,@session.lease
     assert_empty UI.dialogs
   end
@@ -176,17 +176,17 @@ class ControlToolbarTest < Minitest::Test
     granted;jobs('a')
     @panel.instance_variable_get(:@model_identity).onNewModel(Sketchup.active_model)
     assert_nil @session.lease;assert_empty @session.snapshot['library_jobs']
-    assert_match(/permission_user.svg$/,@commands['permission'].small_icon)
+    assert_match(/permission.svg$/,@commands['permission'].small_icon)
     assert_empty UI.dialogs
   end
   def test_connection_error_and_manual_stop_retry
     @pipe.connect_error=RuntimeError.new('Probe unavailable')
     click('connection')
     assert @panel.state['retrying']
-    assert_match(/connection_error.svg$/,@commands['connection'].small_icon)
+    assert_match(/connection.svg$/,@commands['connection'].small_icon)
     click('connection')
     refute @panel.state['retrying']
-    assert_match(/connection_disconnected.svg$/,@commands['connection'].small_icon)
+    assert_match(/connection.svg$/,@commands['connection'].small_icon)
   end
   def test_render_errors_do_not_revoke_permission
     granted;lease=@session.lease
@@ -195,6 +195,23 @@ class ControlToolbarTest < Minitest::Test
     assert_equal lease,@session.lease
     assert_equal 'connected',@panel.state['connection']
     assert_match(/UI:/,@panel.state['transport_error'])
+  end
+  def test_feature_browser_is_available_without_permission_and_preserves_lease
+    click('tools');assert UI.dialogs.last.visible?;assert_equal 'user',@session.authority
+    click('tools');refute UI.dialogs.last.visible?
+    granted;lease=@session.lease
+    @panel.action('tools:draw');assert UI.dialogs.last.visible?
+    UI.dialogs.last.ready
+    assert_match(/selectCategory.*draw/,UI.dialogs.last.scripts.last)
+    UI.dialogs.last.close;assert_equal lease,@session.lease
+  end
+  def test_state_changes_keep_stable_svg_glyphs_and_update_native_flags
+    before=@commands.values.map(&:icon_writes)
+    granted
+    assert_equal before,@commands.values.map(&:icon_writes)
+    assert_equal MF_CHECKED,@commands['permission'].flags
+    assert_match(/허용 중/,@commands['permission'].tooltip)
+    click('permission');assert_equal MF_UNCHECKED,@commands['permission'].flags
   end
   def test_unchanged_state_does_not_reload_icons
     connected

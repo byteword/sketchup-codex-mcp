@@ -17,6 +17,8 @@ namespace SketchUpPipeProbe
         const string PipeName = "SketchUpCodexMcp.Control.v1";
 #endif
         readonly bool autoStart;
+        // Stable only for this verified adapter process; never reused across restarts.
+        readonly string resumeToken = Guid.NewGuid().ToString("N");
         readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         readonly object sync = new object();
         volatile ControlLink link;
@@ -55,7 +57,7 @@ namespace SketchUpPipeProbe
                             connecting = pipe;
                         }
                         await Task.Run(() => pipe.Connect(800)).ConfigureAwait(false);
-                        await channel.SendAsync(new { type = "hello", v = 1, name = name, version = version, protocol = protocol }).ConfigureAwait(false);
+                        await channel.SendAsync(new { type = "hello", v = 1, name = name, version = version, protocol = protocol, resume_token=resumeToken }).ConfigureAwait(false);
                         Task<string> greeting = channel.ReadAsync();
                         if (await Task.WhenAny(greeting, Task.Delay(3000, lifetime.Token)).ConfigureAwait(false) != greeting)
                         { Observe(greeting); throw new IOException("GUI control handshake timed out"); }
@@ -152,7 +154,7 @@ namespace SketchUpPipeProbe
                     await channel.SendAsync(new { type = "request", id = id, tool = tool, arguments = args }).ConfigureAwait(false);
                     using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
                     {
-                        timeout.CancelAfter(15000);
+                        timeout.CancelAfter(tool.StartsWith("sketchup_", StringComparison.Ordinal) && BuildInfo.UsesGeometryWorker(tool.Substring(9)) ? 50000 : 15000);
                         var canceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                         using (timeout.Token.Register(() => canceled.TrySetResult(true)))
                         {

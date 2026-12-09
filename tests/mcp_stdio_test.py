@@ -80,8 +80,8 @@ class StdioTests(unittest.TestCase):
         self.assertEqual({"tools"}, set(result["capabilities"]))
         self.send("tools/list", {}, 2)
         tools = self.response()["result"]["tools"]
-        self.assertEqual(65, len(tools))
-        self.assertEqual(65, len({tool["name"] for tool in tools}))
+        self.assertEqual(72, len(tools))
+        self.assertEqual(72, len({tool["name"] for tool in tools}))
         for tool in tools:
             self.assertFalse(tool["inputSchema"]["additionalProperties"])
             self.assertEqual("object",tool["inputSchema"]["type"])
@@ -109,6 +109,22 @@ class StdioTests(unittest.TestCase):
             {'addon_id': 'vworld', 'inputs': []}
         ], 10):
             self.send('tools/call', {'name': 'sketchup_addon_query', 'arguments': args}, i)
+            self.assertEqual(-32602, self.response()['error']['code'])
+
+    def test_height_workflow_contract(self):
+        self.initialize()
+        valid = [dict(action='viewer'), dict(action='get', job_id=SESSION),
+                 dict(action='query', session_id=SESSION, model_id=SESSION,
+                      targets=[['1','2']], request_id=SESSION, mode='facility_only')]
+        for args in valid:
+            self.send('tools/call', dict(name='sketchup_addon_height', arguments=args), 2)
+            self.assertFalse(self.response()['result']['isError'])
+        invalid = [dict(valid[2], targets=[[]]), dict(valid[2], targets=[['../2']]),
+                   dict(valid[2], mode='floors'), dict(valid[2], api_key='forbidden'),
+                   dict(action='get', job_id='bad'), dict(action='query'),
+                   dict(action='viewer', session_id=SESSION)]
+        for args in invalid:
+            self.send('tools/call', dict(name='sketchup_addon_height', arguments=args), 3)
             self.assertEqual(-32602, self.response()['error']['code'])
 
     def test_library_tools_accept_model_free_lifecycle_and_reject_mode_mixing(self):
@@ -304,7 +320,7 @@ class StdioTests(unittest.TestCase):
         self.send('tools/list',{},2)
         tools={t['name']:t for t in self.response()['result']['tools']}
         schema=tools['sketchup_run_batch']['inputSchema']
-        self.assertEqual(26,len(schema['properties']['steps']['items']['oneOf']))
+        self.assertEqual(30,len(schema['properties']['steps']['items']['oneOf']))
         self.assertNotIn('ui_updates',schema['required'])
         common=dict(session_id=SESSION,model_id=SESSION,command_id=SESSION+':1',expected_context=[],ui_updates='defer')
         step=dict(method='create_geometry',arguments=dict(kind='polygon',name='polygon',options=dict(origin_mm=[0,0,0],plane='XY',radius_mm=100,sides=6)))
@@ -353,6 +369,83 @@ class StdioTests(unittest.TestCase):
 
     def test_protocol_negotiation(self):
         self.assertEqual("2025-11-25", self.initialize("unsupported-future-version")["protocolVersion"])
+
+    def test_component_and_dynamic_typed_contracts(self):
+        self.initialize()
+        self.send('tools/list', {}, 2)
+        tools = {t['name']: t for t in self.response()['result']['tools']}
+        self.assertTrue(tools['sketchup_get_dynamic_component']['annotations']['readOnlyHint'])
+        common = dict(session_id=SESSION, model_id=SESSION, command_id=SESSION+':1', expected_context=[])
+        calls = [
+            ('sketchup_component_edit', dict(action='resize',entity_ids=['100'],options=dict(size_mm=[100,200,300],anchor=[0.5,0,0]),target_path=['200'])),
+            ('sketchup_dynamic_component', dict(action='create',instance_path=['100'],storage='definition',updates=[dict(name='width',kind='length',value=1200,access='TEXTBOX')])),
+            ('sketchup_dynamic_component', dict(action='set_formulas',instance_path=['100'],updates=[dict(name='lenx',formula=None)])),
+            ('sketchup_component', dict(action='replace',target_path=['100'],edit_scope='definition',options=dict(entity_ids=['200'],definition_id='definition:10'))),
+        ]
+        for index,(name,fields) in enumerate(calls,3):
+            self.send('tools/call',dict(name=name,arguments=dict(common,**fields)),index)
+            self.assertFalse(self.response()['result']['isError'])
+        self.send('tools/call',dict(name='sketchup_get_dynamic_component',arguments=dict(session_id=SESSION,model_id=SESSION,instance_path=['100'])),20)
+        self.assertFalse(self.response()['result']['isError'])
+
+    def test_component_and_dynamic_reject_untyped_inputs(self):
+        self.initialize()
+        common=dict(session_id=SESSION,model_id=SESSION,command_id=SESSION+':1',expected_context=[])
+        bad=[
+            ('sketchup_component_edit',dict(action='resize',entity_ids=['100'],options=dict(size_mm=[0,2,3]))),
+            ('sketchup_dynamic_component',dict(action='set_values',instance_path=['100'],updates=[dict(name='_internal',value=1)])),
+            ('sketchup_dynamic_component',dict(action='set_values',instance_path=['100'],updates=[dict(name='width',value={'ruby':'evil'})])),
+            ('sketchup_dynamic_component',dict(action='redraw',instance_path=['100'],ruby='puts 1')),
+        ]
+        for index,(name,fields) in enumerate(bad,3):
+            self.send('tools/call',dict(name=name,arguments=dict(common,**fields)),index)
+            self.assertEqual(-32602,self.response()['error']['code'])
+        self.send('tools/call',dict(name='sketchup_run_batch',arguments=dict(common,steps=[dict(method='dynamic_component',arguments=dict(action='redraw',instance_path=['100']))])),20)
+        self.assertEqual(-32602,self.response()['error']['code'])
+
+    def test_feature_categories_and_shape_tool_contracts(self):
+        self.initialize();self.send('tools/list',{},2)
+        tools={t['name']:t for t in self.response()['result']['tools']}
+        self.assertEqual(11,len({t['_meta']['sketchup/category'] for t in tools.values()}))
+        self.assertTrue(all(t['title'] and t['_meta']['sketchup/categoryTitle'] for t in tools.values()))
+        common=dict(session_id=SESSION,model_id=SESSION,command_id=SESSION+':1',expected_context=[],name='Shape')
+        calls=[('project_surface',dict(mode='profile',outline_mm=[[0,0,0],[100,0,0],[0,100,0]],profile_mm=[[0,0,10],[100,0,20]])),('create_spiral',dict(kind='stairs',steps=16,pitch_mm=3200)),('create_bezier',dict(kind='surface',control_grid_mm=[[[0,0,0],[100,0,0]],[[0,100,0],[100,100,20]]]))]
+        for i,(name,options) in enumerate(calls,3):
+            self.assertEqual('draw',tools['sketchup_'+name]['_meta']['sketchup/category'])
+            self.send('tools/call',dict(name='sketchup_'+name,arguments=dict(common,options=options,target_path=['100'])),i)
+            self.assertFalse(self.response()['result']['isError'])
+        bad=[('create_spiral',dict(turns=100)),('create_bezier',dict(segments=True)),('project_surface',dict(surface_paths=[['not-id']])),('create_bezier',dict(control_grid_mm=[[[1,2,3]]]))]
+        for i,(name,options) in enumerate(bad,20):
+            self.send('tools/call',dict(name='sketchup_'+name,arguments=dict(common,options=options)),i)
+            self.assertEqual(-32602,self.response()['error']['code'])
+
+    def test_nested_target_path_schema_and_round_trip(self):
+        self.initialize()
+        self.send('tools/list', {}, 2)
+        tools = {t['name']: t for t in self.response()['result']['tools']}
+        common = dict(session_id=SESSION, model_id=SESSION, command_id=SESSION+':1', expected_context=[])
+        supported = ['update_entity_properties', 'move_entities', 'rotate_entities', 'scale_entities',
+                     'duplicate_entities', 'erase_entities', 'make_unique', 'group_entities', 'create_box']
+        for method in supported:
+            schema = tools['sketchup_'+method]['inputSchema']
+            self.assertIn('target_path', schema['properties'])
+            self.assertNotIn('target_path', schema['required'])
+        for index, path in enumerate([[], ['100'], ['100', '200']], 3):
+            args = dict(common, target_path=path, entity_ids=['300'], delta_mm=[10,20,30])
+            self.send('tools/call', dict(name='sketchup_move_entities', arguments=args), index)
+            result = self.response()['result']
+            self.assertFalse(result['isError'], result)
+            self.assertEqual(path, json.loads(result['content'][0]['text'])['arguments']['target_path'])
+
+    def test_invalid_nested_paths_are_rejected_at_mcp_boundary(self):
+        self.initialize()
+        common = dict(session_id=SESSION, model_id=SESSION, command_id=SESSION+':1', expected_context=[])
+        for index, path in enumerate([None, '100', [100], ['0'], ['100','100'], [str(n) for n in range(1,34)]], 3):
+            args = dict(common, target_path=path, entity_ids=['300'], delta_mm=[1,0,0])
+            self.send('tools/call', dict(name='sketchup_move_entities', arguments=args), index)
+            self.assertEqual(-32602, self.response()['error']['code'])
+        self.send('tools/call', dict(name='sketchup_set_selection', arguments=dict(common, target_path=[], entity_ids=['300'], mode='replace')), 20)
+        self.assertEqual(-32602, self.response()['error']['code'])
 
     def test_command_validation_and_nested_input(self):
         self.initialize()

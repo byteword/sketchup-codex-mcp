@@ -13,7 +13,7 @@ module SUPipeProbe
     end
 
     def context_ids
-      (@model.active_path || []).map { |entity| entity.persistent_id.to_s }
+      edit_path.map { |entity| entity.persistent_id.to_s }
     end
 
     def same_numbers(actual, expected)
@@ -34,7 +34,7 @@ module SUPipeProbe
     end
 
     def validate_created(entity, type, used)
-      valid = entity && entity.valid? && entity.typename == type && entity.parent == @model.active_entities.parent &&
+      valid = entity && entity.valid? && entity.typename == type && entity.parent == edit_entities.parent &&
         entity.persistent_id.to_i > 0 && !used.include?(entity.persistent_id.to_s)
       fail_command('postcondition_failed', 'The API did not return a distinct valid object in the current context') unless valid
       used << entity.persistent_id.to_s
@@ -48,13 +48,13 @@ module SUPipeProbe
       unless name.is_a?(String) && name.length.between?(1, 256) && !name.include?("\0")
         fail_command('invalid_arguments', 'name requires 1 to 256 characters without NUL')
       end
-      edit = invertible(@model.edit_transform)
+      edit = invertible(edit_transform)
       transform = edit.inverse * Geom::Transformation.translation(origin.map { |n| n / 25.4 })
       data = checked('dry_run'=>dry, 'undoable'=>!dry, 'kind'=>'box',
         'planned'=>{'name'=>name, 'origin_mm'=>origin, 'size_mm'=>size, 'parent_path'=>context_ids})
       return data if dry
       operation('Create box') do
-        group = @model.active_entities.add_group
+        group = edit_entities.add_group
         validate_created(group, 'Group', [])
         x,y,z = size.map { |n| n / 25.4 }
         points = [[0,0,0],[x,0,0],[x,y,0],[0,y,0],[0,0,z],[x,0,z],[x,y,z],[0,y,z]]
@@ -108,7 +108,7 @@ module SUPipeProbe
       entities = targets(args['entity_ids'])
       editable(entities)
       delta = numeric_triple(args, 'delta_mm', -1_000_000_000, 1_000_000_000)
-      edit = invertible(@model.edit_transform)
+      edit = invertible(edit_transform)
       vector = Geom::Vector3d.new(delta.map { |n| n / 25.4 }).transform(edit.inverse)
       translation = Geom::Transformation.translation(vector)
       budget = {:entries=>0, :bytes=>0}
@@ -134,7 +134,7 @@ module SUPipeProbe
             fail_command('postcondition_failed', 'Copied group definition was not made independent') if copy.definition == source.definition
             copy.transformation = desired
           else
-            copy = @model.active_entities.add_instance(source.definition, desired)
+            copy = edit_entities.add_instance(source.definition, desired)
             validate_created(copy, 'ComponentInstance', used)
             fail_command('postcondition_failed', 'Copied component does not share the source definition') unless copy.definition == source.definition
             attributes[i].each do |dictionary, key, value|

@@ -20,8 +20,18 @@ namespace SketchUpPipeProbe
 {
     public static class BuildInfo
     {
-        public const string Version = "0.14.2";
+        public const string Version = "0.18.0";
         public const string NumericVersion = Version + ".0";
+        public static bool UsesGeometryWorker(string method)
+        {
+            switch (method)
+            {
+                case "project_surface": case "create_spiral": case "create_bezier":
+                case "create_geometry": case "create_sliding_window": case "run_self_test":
+                case "run_batch": case "apply_library_plan": return true;
+                default: return false;
+            }
+        }
         public const string Product = "SketchUp Local MCP Bridge";
     }
 }

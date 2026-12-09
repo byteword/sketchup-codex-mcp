@@ -6,6 +6,7 @@ require_relative 'entity_details'
 require_relative 'resources'
 require_relative 'library_plan'
 require_relative 'native_queries'
+require_relative 'dynamic_components'
 
 module SUPipeProbe
   # Called only by Panel's UI timer. No observers, operations, or setters.
@@ -21,6 +22,7 @@ module SUPipeProbe
 
     def call(method, arguments)
       case method
+      when 'get_dynamic_component' then DynamicComponentReader.new(@model).call(arguments)
       when 'model_query' then NativeQueries.new(@model).call(arguments)
       when 'get_model_summary' then summary
       when 'get_selection_info' then selection(arguments)

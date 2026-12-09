@@ -1,0 +1,92 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VWorld 자동 높이 조회</title><style>body{font:15px/1.6 system-ui;margin:24px;color:#163c35;background:#f1f5f3}input{padding:9px;width:min(90%,480px)}label{display:block;margin:10px 0}button{padding:10px 18px;margin:8px 8px 8px 0}iframe{width:100%;height:480px;border:0}#status{white-space:pre-wrap;background:white;padding:14px}</style>
+<h1>VWorld 자동 높이 조회</h1><p>지도를 한 번 시작하면 MCP에서 요청한 객체의 표본 위치와 높이를 자동 조회합니다.</p>
+<label>VWorld API 키 <input id="key" type="password" autocomplete="off"></label>
+<label>등록 URL(domain, 필요한 경우) <input id="domain" autocomplete="off"></label>
+<button id="start">자동 조회 시작</button><button id="stop">중지 · 키 지우기</button>
+<p id="status" role="status">API 키를 입력하세요. 키는 지도 메모리에만 유지하며 Probe/결과 파일에 저장하지 않습니다.</p><iframe id="map" title="VWorld 자동 측정 지도"></iframe>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),note=s=>$('status').textContent=s;
+const authorization=location.hash.slice(1);history.replaceState(null,'',location.pathname);
+let session='',ready=false,busy=false,saveChain=Promise.resolve(),posted=new Set();
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+authorization,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});if(!r.ok)throw Error('Probe 연결 또는 소스 승인을 확인하세요.');return r.json();}
+function boot(cfg){
+ const send=(type,value)=>parent.postMessage({relativeSession:cfg.session,type,value},'*');
+ let busy=false,cancelled=false;
+ const delay=ms=>new Promise(r=>setTimeout(r,ms));
+ const timeout=(p,ms)=>Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),ms))]);
+ try{
+  if(!window.vw||!vw.Map)throw Error('SDK unavailable');
+  const map=new vw.Map();let ready=false;
+  function wire(){if(ready||!window.ws3d||!ws3d.viewer||!ws3d.viewer.scene)return;ready=true;send('ready','지도 준비 완료 · MCP 조회를 자동 처리합니다.');}
+  vw.ws3dInitCallBack=wire;
+  map.setOption({mapId:'vmap',initPosition:new vw.CameraPosition(new vw.CoordZ(cfg.lon,cfg.lat,200),new vw.Direction(0,-90,0)),logo:true,navigation:true});map.start();
+  let tries=0;const poll=setInterval(()=>{wire();if(ready||++tries>160){clearInterval(poll);if(!ready)send('error','SDK 초기화 실패: 3D API 권한·등록 URL·WebGL을 확인하세요.');}},250);
+  async function sample(items){
+   if(busy)return;busy=true;cancelled=false;
+   const C=window.Cesium,viewer=ws3d.viewer,scene=viewer.scene;
+   try{
+    if(!C||!scene.sampleHeightSupported||!scene.sampleHeightMostDetailed||!scene.globe)throw Error('3D 표면 높이 샘플링 미지원');
+    if(C.EllipsoidTerrainProvider&&viewer.terrainProvider instanceof C.EllipsoidTerrainProvider)throw Error('실제 지형 제공자 없음');
+    const tiles=new Map();for(const item of items){const key=item.tile.join(',');if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(item);}
+    let done=0,failures=0;
+    for(const batch of tiles.values()){
+     if(cancelled)break;
+     const lon=batch.reduce((v,i)=>v+i.center[0],0)/batch.length,lat=batch.reduce((v,i)=>v+i.center[1],0)/batch.length;
+     viewer.camera.setView({destination:C.Cartesian3.fromDegrees(lon,lat,240),orientation:{heading:0,pitch:-Math.PI/2,roll:0}});
+     scene.requestRender();await delay(1800);
+     const until=Date.now()+12000;let stable=0;
+     while(Date.now()<until&&stable<5){scene.requestRender();await delay(300);stable=scene.globe.tilesLoaded?stable+1:0;}
+     // Custom VWorld model layers can finish after the terrain tiles.
+     await delay(1800);
+     for(const item of batch){
+      if(cancelled)break;
+      const result={id:item.id,path:item.path,source:'VWorld 3D surface minus terrain',queried_at:new Date().toISOString(),samples:[]};
+      try{
+       async function measure(points){
+        const pts=points.map(p=>C.Cartographic.fromDegrees(p[0],p[1]));
+        await timeout(scene.sampleHeightMostDetailed(pts),15000);
+        for(let i=0;i<pts.length;i++){
+         const ground=scene.globe.getHeight(pts[i]),top=pts[i].height;
+         result.samples.push({longitude:points[i][0],latitude:points[i][1],surface_m:Number.isFinite(top)?top:null,terrain_m:Number.isFinite(ground)?ground:null,relative_m:Number.isFinite(top)&&Number.isFinite(ground)?top-ground:null});
+        }
+       }
+       await measure(item.points);
+       const valid=result.samples.map(s=>s.relative_m).filter(v=>Number.isFinite(v)&&v>=1.5&&v<=150).sort((a,b)=>a-b);
+       const median=valid.length?valid[Math.floor(valid.length/2)]:0;
+       if((valid.length<3||valid[valid.length-1]-valid[0]>Math.max(5,median*.5))&&item.extra_points.length)await measure(item.extra_points);
+       result.status=result.samples.some(x=>Number.isFinite(x.relative_m)&&x.relative_m>=1.5)?'sampled':'no_facility_surface';
+      }catch(e){result.status='sampling_failed';}
+      send('sample',result);done++;send('progress',done+' / '+items.length+'개 측정');
+      failures=result.status==='sampling_failed'?failures+1:0;
+      if(failures>=5){send('error','연속 5회 표면 조회 실패. 중지 후 지도 권한·연결을 확인하세요.');return;}
+     }
+    }
+    send('done',cancelled?'중지됨':'전체 측정 완료');
+   }catch(e){send('error',String(e.message).slice(0,160));}finally{busy=false;}
+  }
+  window.addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m||m.relativeSession!==cfg.session)return;if(m.type==='run'&&Array.isArray(m.items)&&m.items.length<=2000)sample(m.items);if(m.type==='cancel')cancelled=true;});
+ }catch(e){send('error','지도 초기화 실패. 키·등록 URL·WebGL을 확인하세요.');}
+}
+
+$('start').onclick=()=>{
+ const key=$('key').value.trim(),domain=$('domain').value.trim();if(!key||!authorization){note('키 또는 Probe 연결 주소를 확인하세요.');return;}
+ session=crypto.randomUUID();ready=false;busy=false;posted=new Set();
+ const sdk='https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey='+encodeURIComponent(key)+(domain?'&domain='+encodeURIComponent(domain):'');
+ const cfg={session,lon:126.978,lat:37.5665};
+ $('map').srcdoc='<!doctype html><html><meta charset="utf-8"><style>html,body,#vmap{margin:0;width:100%;height:100%;overflow:hidden}</style><script src="'+sdk+'"><\/script><body><div id="vmap"></div><script>('+boot.toString()+')('+JSON.stringify(cfg)+');<\/script></body></html>';
+ $('key').value='';$('start').disabled=true;note('VWorld 지도 준비 중…');
+};
+window.addEventListener('message',e=>{
+ const m=e.data;if(e.source!==$('map').contentWindow||!m||m.relativeSession!==session)return;
+ if(m.type==='ready'){ready=true;note(m.value);}
+ if(m.type==='sample'&&!posted.has(m.value.id)){posted.add(m.value.id);saveChain=saveChain.then(()=>api('/result',{id:m.value.id,samples:m.value.samples})).catch(()=>{ready=false;note('결과 전송 실패. Probe 연결을 확인한 뒤 다시 시작하세요.');});}
+ if(m.type==='done'){saveChain.then(()=>{busy=false;if(ready)note('조회 결과 전송 완료 · 다음 요청 대기');});}
+ if(m.type==='progress')note(m.value);
+ if(m.type==='error'){ready=false;busy=false;note(m.value);}
+});
+setInterval(async()=>{if(!ready||busy)return;busy=true;try{const r=await api('/poll');if(!r.items.length){busy=false;return;}posted=new Set();$('map').contentWindow.postMessage({relativeSession:session,type:'run',items:r.items},'*');}catch(e){ready=false;busy=false;note(e.message);}},1500);
+setInterval(()=>{if(ready)api('/heartbeat').catch(()=>{ready=false;note('Probe 연결이 끊겼습니다. 작업 상태를 확인한 뒤 다시 시작하세요.');});},5000);
+$('stop').onclick=()=>{ready=false;busy=false;session='';$('map').srcdoc='';$('key').value='';$('start').disabled=false;note('자동 조회를 중지하고 키를 지웠습니다. 진행 중 작업은 MCP에서 취소할 수 있습니다.');};
+</script></html>

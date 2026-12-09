@@ -1,0 +1,46 @@
+{
+  "format": "pipe-probe-planner-handoff/1",
+  "status": "design_only_not_an_endpoint",
+  "coordinates": "model_axes_mm",
+  "planners": [
+    "project_profile",
+    "project_surface",
+    "spiral_curve",
+    "spiral_ribbon",
+    "spiral_stairs",
+    "spiral_thread",
+    "bezier_curve",
+    "bezier_surface"
+  ],
+  "request": {
+    "planner": "fixed allowlisted ID",
+    "planner_version": "pinned version",
+    "input": "numeric snapshot, options; no SketchUp objects or executable code",
+    "snapshot_digest": "caller-computed SHA-256, echoed back; not authorization"
+  },
+  "response": {
+    "ok": "boolean",
+    "plan": "points/triangles/closed/curve or parts using the golden reference layout",
+    "error": "existing error code, no partial plan on failure",
+    "snapshot_digest": "unchanged from request"
+  },
+  "budgets": {
+    "calculation_seconds": 6,
+    "max_vertices": 8192,
+    "max_triangles": 8192,
+    "max_longitudinal_segments": 2048,
+    "max_stair_parts": 512
+  },
+  "application": {
+    "owner": "SketchUp native API adapter",
+    "requires": [
+      "current model identity",
+      "fresh source geometry and transforms",
+      "edit context and full paths",
+      "locked/shared definition guards",
+      "appropriate local user/MCP authority",
+      "bounded finite mesh and valid indices",
+      "single Undo / rollback"
+    ]
+  }
+}

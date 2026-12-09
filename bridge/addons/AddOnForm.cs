@@ -22,12 +22,15 @@ namespace SketchUpPipeProbe
         readonly Button save=Button("설정 저장"),run=Button("조회"),cancel=Button("취소"),viewer=Button("지도 화면 열기"),export=Button("GeoJSON 저장"),followup=Button("결과 위치로 다음 조회");
         readonly Dictionary<string,TextBox> settings=new Dictionary<string,TextBox>(),inputs=new Dictionary<string,TextBox>();
         readonly Dictionary<string,CheckBox> clears=new Dictionary<string,CheckBox>();
+        readonly Button heights=Button("자동 건물 높이 조회 창");
+        readonly Func<string,string> heightViewerCallback;
         AddOnPackage selected;Dictionary<string,object> geojson,next;
         CancellationTokenSource active;
         static FlowLayoutPanel Stack(){return new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(8)};}
         static TextBox ResultBox(){return new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,Dock=DockStyle.Fill,WordWrap=false};}
         static Button Button(string name){return new Button {Text=name,AutoSize=true,Height=32};}
-        public AddOnForm(AddOnService addOns) {
+        public AddOnForm(AddOnService addOns,Func<string,string> heightViewer=null) {
+            heightViewerCallback=heightViewer;
             service=addOns;Text="Probe AddOns — 지도·외부 데이터 조회";Size=new Size(1180,850);MinimumSize=new Size(1000,700);
             Font=new Font("Malgun Gothic",9);StartPosition=FormStartPosition.CenterParent;
             var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(10)};
@@ -40,6 +43,7 @@ namespace SketchUpPipeProbe
             actions.Controls.Add(fit);actions.Controls.Add(export);actions.Controls.Add(followup);right.Controls.Add(tabs);right.Controls.Add(actions);right.Controls.Add(status);
             fit.Click+=delegate{map.ResetView();};export.Enabled=followup.Enabled=cancel.Enabled=false;
             fields.Controls.Add(packages);
+            heights.Click+=delegate{try{if(selected==null||heightViewerCallback==null)return;System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(heightViewerCallback(selected.Id)){UseShellExecute=true});}catch{status.Text="높이 자동 조회를 지원하는 소스를 활성화·저장한 뒤 다시 열어주세요.";}};
             if(Directory.Exists(service.Root))foreach(string dir in Directory.GetDirectories(service.Root).Take(64)) {
                 try{packages.Items.Add(service.Load(Path.GetFileName(dir)));}catch{output.AppendText("읽을 수 없는 애드온: "+Path.GetFileName(dir)+Environment.NewLine);}
             }
@@ -99,7 +103,7 @@ namespace SketchUpPipeProbe
         }
         void ShowPackage() {
             selected=(AddOnPackage)packages.SelectedItem;
-            foreach(Control keep in new Control[]{enabled,save,run,cancel,viewer,operation,queries})if(keep.Parent!=null)keep.Parent.Controls.Remove(keep);
+            foreach(Control keep in new Control[]{enabled,save,run,cancel,viewer,heights,operation,queries})if(keep.Parent!=null)keep.Parent.Controls.Remove(keep);
             while(fields.Controls.Count>1){var c=fields.Controls[1];fields.Controls.Remove(c);c.Dispose();}
             settings.Clear();inputs.Clear();clears.Clear();
             var s=service.ReadSettings(selected.Id);enabled.Checked=Lib.Bool(s,"enabled") && Lib.Str(s,"approved_hash")==selected.Hash;
@@ -110,6 +114,7 @@ namespace SketchUpPipeProbe
             }
             fields.Controls.Add(save);viewer.Text=Lib.Str(selected.Manifest,"viewer_label","지도 화면 열기");viewer.Enabled=selected.ViewerSource!=null;
             if(selected.ViewerSource!=null)fields.Controls.Add(viewer);
+            if(selected.WorkflowViewer!=null&&heightViewerCallback!=null)fields.Controls.Add(heights);
             operation.Items.Clear();
             var ops=Lib.Obj(Lib.Get(selected.Manifest,"operations",Lib.Map()));
             foreach(var op in ops)operation.Items.Add(new Choice {Id=op.Key,Label=Lib.Str(Lib.Obj(op.Value),"label")});

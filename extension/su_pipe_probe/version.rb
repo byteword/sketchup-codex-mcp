@@ -1,4 +1,4 @@
 # encoding: UTF-8
 module SUPipeProbe
-  VERSION = '0.14.2'.freeze
+  VERSION = '0.18.0'.freeze
 end

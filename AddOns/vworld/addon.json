@@ -1,8 +1,9 @@
 {
-  "api_version": "probe-addon/2",
+  "api_version": "probe-addon/3",
   "id": "vworld",
   "name": "VWorld 지형 · 건물 · 지적도",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "height_workflow":{"source":"height.js","viewer":"height.html"},
   "endpoint": "https://api.vworld.kr/ned/wfs/getBldgisSpceWFS",
   "endpoints": {
     "buildings":"https://api.vworld.kr/ned/wfs/getBldgisSpceWFS",

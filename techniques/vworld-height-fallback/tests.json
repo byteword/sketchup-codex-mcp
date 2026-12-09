@@ -1,0 +1,21 @@
+{
+  "format_version": "probe-tests/1",
+  "cases": [
+    {
+      "id": "valid",
+      "params": {
+        "payload_chunks": [
+          "{\"decision\": {\"path\": [\"1\", \"2\"], \"status\": \"needs_relative\", \"reason\": \"hg_unavailable\", \"method\": null}, \"samples\": [{\"surface_m\": 48, \"terrain_m\": 40, \"relative_m\": 8}, {\"surface_m\": 49, \"terrain_m\": 40, \"relative_m\": 9}, {\"surface_m\": 50, \"terrain_m\": 40, \"relative_m\": 10}]}"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "metrics": {
+          "status": "resolved",
+          "method": "facility_relative",
+          "height_m": 9
+        }
+      }
+    }
+  ]
+}

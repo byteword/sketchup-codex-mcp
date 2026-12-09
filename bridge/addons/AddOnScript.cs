@@ -10,7 +10,7 @@ namespace SketchUpPipeProbe
         public static object Execute(Dictionary<string,object> request)
         {
             string stage=Lib.Str(request,"stage");
-            if(stage!="prepare" && stage!="parse")throw new ArgumentException("Unknown add-on stage");
+            if(stage!="prepare" && stage!="parse" && stage!="height_extract" && stage!="height_match" && stage!="height_resolve")throw new ArgumentException("Unknown add-on stage");
             var engine=new Jint.Engine(o=>o.Strict().LimitRecursion(48).LimitMemory(32*1024L*1024L)
                 .MaxStatements(200000).TimeoutInterval(TimeSpan.FromMilliseconds(1000)));
             engine.SetValue("INPUT_JSON",Lib.Json(request["input"]));

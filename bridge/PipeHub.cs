@@ -125,7 +125,7 @@ namespace SketchUpPipeProbe
                 await SendAsync(request).ConfigureAwait(false);
                 using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
                 {
-                    timeout.CancelAfter(8000);
+                    timeout.CancelAfter(BuildInfo.UsesGeometryWorker(method) ? 45000 : 8000);
                     var canceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                     using (timeout.Token.Register(() => canceled.TrySetResult(true)))
                     {

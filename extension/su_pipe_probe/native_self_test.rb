@@ -35,6 +35,7 @@ module SUPipeProbe
       return {'dry_run'=>true,'undoable'=>false,'suite'=>suite,'planned_checks'=>planned,'temporary_geometry'=>true} if dry
       @executor,@reader = InlineExecutor.new(@model),ModelReader.new(@model)
       @checks,@started_at = [],@clock.call
+      @planner_started=GeometryPlanner.wait_seconds
       root_before = keys(@model.entities)
       definitions_before = keys(@model.definitions)
       resources_before = suite=='core' ? nil : [keys(@model.layers),keys(@model.materials),keys(@model.pages)]
@@ -98,9 +99,14 @@ module SUPipeProbe
     def keys(collection)
       collection.map { |entity| entity.entityID.to_s }.sort
     end
+    def test_budget
+      elapsed=@clock.call-@started_at
+      raise 'Native test budget exceeded: four seconds of native work or thirty seconds total' if elapsed-(GeometryPlanner.wait_seconds-@planner_started)>4 || elapsed>30
+    end
     def step(name)
-      raise 'Four-second cooperative test budget exceeded' if @clock.call-@started_at > 4
+      test_budget
       result = yield
+      test_budget
       @checks << {'name'=>name,'status'=>'passed'}
       result
     rescue StandardError => error

@@ -1,4 +1,51 @@
+## 역할 분리 준비 — 2026-12-09
+
+MCP는 AI 조작 API, byteword Tools는 직접 편집 UI, Pipe Probe는 고급 계산을 담당합니다. API 72개를 유지하고 byteword Tools에 18개 편집 동작의 이관 자료를 준비했습니다. 새 UI/계산 worker는 아직 미연동입니다. [분리 기준과 이관 위치](RESPONSIBILITY_BOUNDARY.md).
+
+## 0.17.0: 기능 분류·아이콘과 투영·나선·베지어 — 2026-12-09
+
+72개 도구를11개 카테고리로 정리하고 검색 가능한 기능 목록,5버튼 툴바와 고정 SVG 상태 표시를 추가했습니다. 평면+높이 단면/기존 면 Z투영, 평면·경사 나선/계단/미끄럼틀/나사산, 기존 직선을 이용한 베지어 곡선·곡면 도구3개를 추가했습니다. [사용법·한계·검증](SHAPE_TOOLS_0.17.0.md), [카테고리·아이콘 점검](FEATURE_CATEGORIES_0.17.0.md). 자동422개 통과. 실제 SketchUp 실기 및 설치 앱 교체는 하지 않았습니다. 아래는 이전 이력입니다.
+
+개발 기준: OneDrive 최신0.16.0. 격리 작업·검증·배포 위치: C:/Users/bytew/Documents/ChatGPT/sketchup-codex-mcp/dist/shape-tools-0.17.0. 변경 전 SHA-256 비교·원본 백업 후 OneDrive 소스에 반영. 설치 앱과 사용자 모델은 유지. 브라우저 로컬 file: 미리보기는 정책 차단으로 중단하고 로컬 SVG/JS 검사를 수행했다.
+
+# 현재 작업: 컴포넌트 편집 0.16.0 — 2026-12-09
+
+OneDrive 최신0.15.0 소스 기준 추가 구현. 새 도구 component_edit/get_dynamic_component/dynamic_component와 기존15개 도구의 중첩 부모 지정, 공유 정의 명시 편집 지원. [범위·사용·미검증 항목](COMPONENT_EDITING_0.16.0.md). 작업/검증/시험 배포는 C:/Users/bytew/Documents/ChatGPT/sketchup-codex-mcp/dist/component-edit-0.16.0에서 준비. 실행 중인 설치 앱·사용자 모델 변경 없음. 실제 DC 엔진 검증은 RubyStartup 실행 결과 미생성으로 미완료이며 별도 시작한 프로세스는 정리했다. 아래 내용은 이전 이력이다.
+
 # 다른 컴퓨터에서 이어가기 — 2026-10-29
+
+## 최신 개발 변경: 중첩 그룹/컴포넌트 편집 — 2026-12-09
+
+사용자 요청으로 최신 OneDrive 0.15.0 소스의 9개 기존 명령에 선택 인수 `target_path`를 추가했다. 그룹/컴포넌트의 부모 전체 경로를 해석하여 내부 객체를 편집하며, UI 편집 위치/선택/카메라를 바꾸지 않는다. 경로 지정은 UI 최상위와 `expected_context=[]`가 필요하다. 공유·잠긴 조상을 차단하고, 필요한 독립화는 바깥쪽부터 `make_unique` 후 경로 재조회로 진행한다. 인수를 생략한 기존 호출은 유지한다. 자세한 계약은 [중첩 편집](NESTED_EDITING.md).
+
+Ruby314개(2,354 assertions), MCP STDIO35개, 실제 Named Pipe 통합15개가 통과했다. GUI/어댑터/검사 호스트 빌드도 성공했다. 모델/Undo는 테스트 대역이며 실제 SketchUp 수동 확인은 남았다. 기존 설치와 사용자 모델은 변경하지 않았다. 버전 문자열은 개발 기준 0.15.0으로 유지했으므로 이 작업을 설치 완료된 배포로 표시하지 않는다. 커밋/푸시는 하지 않았다.
+
+격리 검증 작업본과 로그: `C:/Users/bytew/Documents/ChatGPT/sketchup-codex-mcp/dist/nested-edit-0.15.0/`의 `dist/nested-*-tests.txt`. 소스 반영 때 원본 SHA-256을 비교하여 다른 변경의 덮어쓰기를 방지했다. 정식 설치/배포 때 버전 갱신과 패키징 및 수동 검증이 필요하다.
+
+
+## 최신: 연결 복구·객체 지정형 높이 자동화 / 0.15.0 — 2026-10-31
+
+설치 후 연결 확인(16:44~16:48 KST): Probe/확장0.15.0, VWorld0.3.0 활성·설정 완료. 현재 adapter는 기존PID30740이라 `addon_query/height_workflow` 호환 진입점 사용. 새 session `2f47725b-367a-4df1-bd68-a6d4081a0a7e`, model `67eec886-e42c-44bd-94b2-a5d89181ba91`. SITE56794 실제 좌표와 기존 변환 확인 후 configure 성공. 두 Face 경로만 준 job `875bf5a8-94ef-4da5-a6de-f25dd93db378`에서 실제 WFS hg10.2m 반환, 다른 hg0 대상은 자동 표본 대기열 진입. 브라우저 지도 초기 키 입력은 사용자에게 요청했고 아직 준비 신호 없음.
+
+대기 중 사용자의 모델 구조/편집 위치가 변경되어 원본3D block192913 루트 경로가 더 이상 유효하지 않음. 별도 hg-only job `e481f3fa-63f5-4654-ae12-5a16df6f6c89`은 model read/query_failed로 종료. 오래된 대상을 측정하지 않도록 첫 job도 취소했으며 **완료된 높이 결과로 취급하지 않는다**. 모델 변경 명령은 한 번도 보내지 않았다. 다음 조회는 현재 원본 전체 경로를 재탐색하고 새 job으로 진행한다. 자동 3D 측정 전체 검증은 여전히 미완료. 키 입력창은 IAB 탭4의 로컬 뷰어로 유지했다.
+
+사용자 요청4항목에 따라 구현했다. 동일 adapter PID/resume token의5초 내 전송 재연결은 owner를 유지하고 실제 종료·사용자 중지에는 회수한다. 별도 helper가 소유권을 잡는 흐름 대신 읽기 전용 높이 job을 Probe가 소유한다. MCP `sketchup_addon_height`와 구 adapter용 `addon_query/height_workflow` 진입점을 추가했다. 모델 지리 기준을 한번 등록하고 객체 경로를 지정하면 hg API 조회, 후보 대응, 내부5+4점 샘플링,3D 지도 자동 이동/측정, 중앙값·편차 판정과 근거 저장을 수행한다. 모델 형상은 변경하지 않는다.
+
+`geo.vworld-height-samples/select/fallback` 세 기법은 사용자 라이브러리에 최신 소스 검증·활성화, `dist/vworld-height-0.15.0.probe-techpack` 내보내기 완료. 새 호스트/애드온 설치와3D 브라우저 수동 초기화는 별도 필요하다. 문서 [자동화·운영 노하우](VWORLD_HEIGHT_AUTOMATION.md)를 진입점으로 사용한다. 아직 실행 중인0.14.1은 새 기능을 갖추지 않는다. 현재 MCP 조회에 연결 모델은0개였으므로 이전 세션/PID를 그대로 사용하지 않는다. 실제 설치/실모델 검증 결과는 아래에 추가한다.
+
+회귀 결과: 높이 규칙20, 뷰어 코디네이터11, 높이 호스트69, 연결9, MCP stdio33, 기존 애드온60 통과. 모의 SDK/모델/API 검사와 실제 사용자 서비스 검증을 구분한다. 새 전체경로 실모델/실서비스 검증은 미완료. 런타임 ZIP은5파일, 애드온 ZIP은5소스파일. 이번 요청에서 커밋/푸시·모델 저장은 하지 않았다.
+
+**설치 후속 완료:** 사용자가 확장을 제거하고 SketchUp/Probe를 종료한 뒤 교체·패키지 준비를 요청했다. 기존 설치 폴더의0.15.0 실행파일/config와0.3.0 AddOns 교체 및0.15.0 RBZ 배치·10파일 해시 검증을 완료했다. 백업은 설치 폴더의 `Backups/pre-0.15.0-20261031-155259`. 설치 영수증은 `dist/install-0.15.0-receipt.json`. 현재 adapter30740은 종료하지 않았고 실행파일을 백업으로 이동했으므로 Codex/MCP 재시작 때 새 버전이 시작된다. 아직 SketchUp RBZ 재설치·애드온 소스 재활성화·새 전체 경로 실환경 검증은 하지 않았다. 이전 문단의 미설치 문구는 교체 전 이력이다. [설치 패키지와 남은 시작 단계](TEST_RELEASE.md).
+
+## 이전 작업 완료: 전체 3D block / hg 우선 + 시설물 상대고도 — 2026-10-31
+
+최신 사용자 기준은 hg 우선, 3D 시설물 상대고도 보완이다. 층수 추정은 이번 적용에서 쓰지 않았다. 공개 지도 높이 측정 도구의 값은 3D 표면 고도 − 같은 지점 지형 고도이며, 별도 WFS 건축물 속성이 아니다. WFS의 hg=0은 실제 원응답 값이다. 상세 근거·저장 경로·재사용법은 [API 검토](VWORLD_HEIGHT_REVIEW.md).
+
+현재 모델 `a7c29a6f-dd7a-4f2e-a470-269d909d68ee` / `2d600338-3011-4b87-acc0-bf05a2b7abf3`, 최상위 `3D block` 192913에서 1,452개 윤곽을 읽었다. 1,819개 중복 제거 API 건물과 766개 3D 측정 결과를 판정하여 **hg 684 + 상대고도 645 = 1,329개 매스**를 156개 묶음으로 실제 생성했다. 나머지123개 중 상대고도 표본 부족110, 편차 과다11, 원본 형상 오류2.
+
+**전체 완료:** 루트 `250580` / `VWorld_3Dblock전체_1329동_20261031`에 전체 매스를 묶었고, 최상위 Text123개 생성, 이전18동 그룹200562 숨김 완료. `completed.json`과 `verified.json` 확인: 솔리드1,329개, 전체 경계 및 원본3D block 경계/67개하위그룹 보존. 두 후처리 오류(`result.data` 파싱, 목록 대신 상세 경계조회)를 수정했고 생성 명령은 재전송하지 않았다. 사용자의 마지막 재허용 후 기존 Codex MCP 연결에서 명령177/178로 Text59개의 후보값/표본부족 사유를 보완했다. 명령179~181로 조감도/그룹 맞춤/PNG 내보내기를 완료했고 화면 확인했다. `verified.json`의 pending_label_updates=0, `model-overview.png`, `building-results.csv` 참고. 적용 스크립트를 같은 출력 폴더에서 재실행하지 않는다. MCP 모드 반환 원인/후속 보완은 [후속 과제4](VWORLD_MASSING_NEXT.md)에 기록했다.
+
+증거/명령 영수증은 `dist/vworld-full-20261031/`, 소스는 `scripts/vworld_*`, 간편 진입점 `scripts/Invoke-VWorldFullBlock.ps1`, 기법은 `techniques/vworld-massing-full/`. `geo.footprint-scan`과 새 전체 기법을 `dist/vworld-full-20261031/vworld-full-block.probe-techpack`으로 내보냈다. 새 Python15 검사 통과, 기존 수학8 검사 및 기법 verify 성공. 설치 앱/모델 저장/커밋·푸시는 이번 작업에서 하지 않았다. 아래 문구는 이전 시점의 이력이다.
 
 ## 다음 과제 합의 — 2026-10-30
 

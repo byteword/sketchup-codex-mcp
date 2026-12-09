@@ -5,6 +5,7 @@ require_relative 'session'
 require_relative 'model_reader'
 require_relative 'version'
 require_relative 'model_identity'
+require_relative 'feature_browser'
 require_relative 'control_toolbar'
 
 module SUPipeProbe
@@ -40,7 +41,7 @@ module SUPipeProbe
     def state
       @session.snapshot.merge('session_id'=>@session.session_id,
         'connection'=>@pipe ? @pipe.state.to_s : 'unavailable','retrying'=>@want_connection,
-        'transport_error'=>@error,'busy'=>@session.busy?,'info_visible'=>!!(@dialog&&@dialog.visible?))
+        'transport_error'=>@error,'busy'=>@session.busy?,'info_visible'=>!!(@dialog&&@dialog.visible?),'tools_visible'=>!!(@features&&@features.visible?))
     end
     def action(name)
       @session.tick
@@ -65,6 +66,12 @@ module SUPipeProbe
         @session.revoke('사용자가 실행 권한을 회수했습니다')
       when 'stop'
         @session.emergency_stop if @session.busy?
+      when 'toggle_tools'
+        @features ||= FeatureBrowser.new { render }
+        @features.visible? ? @features.close : @features.show
+      when /\Atools:/
+        @features ||= FeatureBrowser.new { render }
+        @features.show(name.split(':',2).last)
       when 'toggle_info'
         @dialog&&@dialog.visible? ? @dialog.close : show
       when 'ping'
@@ -100,6 +107,7 @@ module SUPipeProbe
       @pipe.send_message(message) if @pipe&&@pipe.state==:connected
     end
     def tick
+      GeometryPlanner.drain if defined?(GeometryPlanner)
       return if @ticking
       @ticking=true
       now=Process.clock_gettime(Process::CLOCK_MONOTONIC)

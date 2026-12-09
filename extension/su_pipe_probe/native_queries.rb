@@ -136,7 +136,7 @@ module SUPipeProbe
     def entity_attributes(args,dry)
       editable([]);o=options(args,%w[entity_id dictionary key],args['action']=='set' ? ['value_json'] : [])
       entity=@model.find_entity_by_persistent_id(o['entity_id'].to_i)
-      fail_command('entity_context_mismatch','Attribute target must be a current direct drawing entity') unless entity && entity.valid? && entity.parent==@model.active_entities.parent && entity.is_a?(Sketchup::Drawingelement)
+      fail_command('entity_context_mismatch','Attribute target must be a current direct drawing entity') unless entity && entity.valid? && entity.parent==edit_entities.parent && entity.is_a?(Sketchup::Drawingelement)
       editable([entity]);dictionary=label(o['dictionary'],false,128);key=label(o['key'],false,128)
       fail_command('invalid_arguments','Action must be set or delete') unless %w[set delete].include?(args['action'])
       value=nil

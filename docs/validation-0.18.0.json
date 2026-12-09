@@ -1,0 +1,249 @@
+{
+  "version": "0.18.0",
+  "date": "2026-12-09",
+  "automatic": {
+    "passed": 745,
+    "ruby_tests": 367,
+    "ruby_assertions": 2940,
+    "python_tests": 119,
+    "other_asserted_checks": 259,
+    "failed": 0,
+    "skipped": 0
+  },
+  "native_sketchup": {
+    "done": true,
+    "passed": true,
+    "pid": 119344,
+    "sketchup_version": "20.0.363",
+    "checks": [
+      {
+        "name": "profile projection / preview / source retained",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_project",
+          "host_pid": 65956,
+          "worker_pid": 46732,
+          "cache_hit": true
+        }
+      },
+      {
+        "name": "existing faces / Z projection",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_project",
+          "host_pid": 65956,
+          "worker_pid": 92664,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "planar spiral",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_spiral",
+          "host_pid": 65956,
+          "worker_pid": 109348,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "constant slope helix",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_spiral",
+          "host_pid": 65956,
+          "worker_pid": 131720,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "closed ramp / manifold",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_spiral",
+          "host_pid": 65956,
+          "worker_pid": 19224,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "chute cross section",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_spiral",
+          "host_pid": 65956,
+          "worker_pid": 131416,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "horizontal stairs / closed parts",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_spiral",
+          "host_pid": 65956,
+          "worker_pid": 124716,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "helical thread / manifold",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_spiral",
+          "host_pid": 65956,
+          "worker_pid": 121424,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "Bezier straight controls / native Undo / Redo",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_bezier",
+          "host_pid": 65956,
+          "worker_pid": 99080,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "Bezier patch",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_bezier",
+          "host_pid": 65956,
+          "worker_pid": 84688,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "nested parent / source transform / target retained",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "shape_bezier",
+          "host_pid": 65956,
+          "worker_pid": 115224,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "invalid projection / no partial geometry",
+        "passed": true,
+        "calculation": null
+      },
+      {
+        "name": "offset / arc / revolution native API",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "revolution",
+          "host_pid": 65956,
+          "worker_pid": 53352,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "sliding window dimensions / solids",
+        "passed": true,
+        "calculation": {
+          "backend": "pipe_probe",
+          "planner_version": "geometry/1",
+          "method": "sliding_window",
+          "host_pid": 65956,
+          "worker_pid": 46472,
+          "cache_hit": false
+        }
+      },
+      {
+        "name": "component resize / isolation",
+        "passed": true,
+        "calculation": null
+      },
+      {
+        "name": "DC attribute authoring / native engine",
+        "passed": true,
+        "calculation": null
+      }
+    ]
+  },
+  "installed_api": {
+    "passed": true,
+    "checks": [
+      "installed extension 0.18.0",
+      "installed MCP adapter 0.18.0",
+      "exact dedicated model connection",
+      "local permission required",
+      "native model applied isolated worker plan",
+      "command replay creates no duplicate",
+      "native Undo removes single operation",
+      "native Redo restores operation",
+      "two numeric commands in atomic batch",
+      "batch Undo removes both outputs",
+      "batch Redo restores both outputs",
+      "permission returned"
+    ],
+    "pid": 114456,
+    "receipt": {
+      "backend": "pipe_probe",
+      "planner_version": "geometry/1",
+      "method": "shape_spiral",
+      "host_pid": 124480,
+      "worker_pid": 26148,
+      "cache_hit": false
+    }
+  },
+  "package": {
+    "zip_sha256": "57e39f2b0246fee90c8bded65a283973edb2498bdcd1fa10a47ec0a693c6258a",
+    "files": [
+      {
+        "name": "dist/SketchUpMcp.exe",
+        "sha256": "0172fccb1d7c4b9df535a86c9bcc59c1b0eeb901f1b4b4f5ec67f3d0460a84ec",
+        "bytes": 424448
+      },
+      {
+        "name": "dist/SketchUpMcp.exe.config",
+        "sha256": "f7d392e55d67293ca77b32c6e7750f253dc893b8db04ecfada88d34274ef76d5",
+        "bytes": 162
+      },
+      {
+        "name": "dist/SketchUpPipeProbe.exe",
+        "sha256": "ef96d55c759c274dbedacc3330d3a392f66c223ba545223a30773b2873ea087f",
+        "bytes": 2307072
+      },
+      {
+        "name": "dist/SketchUpPipeProbe.exe.config",
+        "sha256": "f7d392e55d67293ca77b32c6e7750f253dc893b8db04ecfada88d34274ef76d5",
+        "bytes": 162
+      },
+      {
+        "name": "dist/su_pipe_probe-0.18.0.rbz",
+        "sha256": "45122469c58c27e3b12263a930043bc8a75e4b18d6377f5889991632112c514c",
+        "bytes": 141020
+      }
+    ],
+    "rbz_files": 76
+  }
+}

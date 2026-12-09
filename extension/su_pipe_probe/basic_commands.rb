@@ -24,7 +24,7 @@ module SUPipeProbe
       editable([])
       name = args['name']
       fail_command('invalid_arguments','Provide a name of 1..256 characters without NUL') unless name.is_a?(String) && name.length.between?(1,256) && !name.include?("\0")
-      edit = invertible(@model.edit_transform)
+      edit = invertible(edit_transform)
       if kind == 'polyline'
         points = args['points_mm']
         fail_command('invalid_arguments','Provide 2..64 points') unless points.is_a?(Array) && points.length.between?(2,64)
@@ -64,7 +64,7 @@ module SUPipeProbe
       data = checked('dry_run'=>dry,'undoable'=>!dry,'kind'=>kind,'planned'=>planned.merge('name'=>name,'origin_mm'=>origin,'parent_path'=>context_ids))
       return data if dry
       operation('Draw '+kind) do
-        group = @model.active_entities.add_group
+        group = edit_entities.add_group
         validate_created(group,'Group',[])
         if kind == 'polyline'
           local.each_cons(2) { |a,b| group.entities.add_line(a,b) }
@@ -93,7 +93,7 @@ module SUPipeProbe
     def transform_instances(args,dry,kind)
       entities = targets(args['entity_ids'])
       editable(entities)
-      edit = invertible(@model.edit_transform)
+      edit = invertible(edit_transform)
       pivot = numeric_triple(args,'pivot_mm',-1_000_000_000,1_000_000_000)
       point = Geom::Point3d.new(pivot.map { |n| n/25.4 })
       if kind == 'rotate'
@@ -124,10 +124,10 @@ module SUPipeProbe
     def erase_instances(args,dry)
       entities = targets(args['entity_ids'])
       editable(entities)
-      data = checked('dry_run'=>dry,'undoable'=>!dry,'before'=>entities.map { |e| instance_snapshot(e,@model.edit_transform) })
+      data = checked('dry_run'=>dry,'undoable'=>!dry,'before'=>entities.map { |e| instance_snapshot(e,edit_transform) })
       return data if dry
       operation('Erase instances') do
-        @model.active_entities.erase_entities(entities)
+        edit_entities.erase_entities(entities)
         fail_command('postcondition_failed','Some objects were not erased') if entities.any?(&:valid?)
         data.merge('erased_ids'=>args['entity_ids'])
       end
@@ -135,7 +135,7 @@ module SUPipeProbe
 
     def group_instances(args,dry)
       ids(args['entity_ids'],25)
-      entities=raw_targets(@model.active_entities,args['entity_ids'],%w[Group ComponentInstance Face Edge ConstructionPoint])
+      entities=raw_targets(edit_entities,args['entity_ids'],%w[Group ComponentInstance Face Edge ConstructionPoint])
       editable(entities)
       # Refuse a partial connected surface: grouping must not tear unspecified
       # faces/edges away from user geometry or silently add extra targets.
@@ -143,7 +143,7 @@ module SUPipeProbe
         e.typename=='Face' && (e.edges-entities).any? || e.typename=='Edge' && (e.faces-entities).any?
       end
       fail_command('geometry_too_large','Raw grouping supports faces with at most128 vertices') if entities.any? { |e| e.typename=='Face' && e.vertices.length>128 }
-      edit=invertible(@model.edit_transform)
+      edit=invertible(edit_transform)
       sample=lambda do |e,t|
         points=case e.typename
           when 'Face' then e.vertices.map(&:position)
@@ -158,7 +158,7 @@ module SUPipeProbe
       data=checked('dry_run'=>dry,'undoable'=>!dry,'before'=>before,'matrix_layout'=>'column_major','matrix_translation_unit'=>'mm')
       return data if dry
       operation('Group instances') do
-        group=@model.active_entities.add_group(entities)
+        group=edit_entities.add_group(entities)
         validate_created(group,'Group',args['entity_ids'].dup)
         group.name,group.layer='MCP Group',@model.layers[0]
         unless entities.zip(before).all? { |e,b| e.valid? && e.parent == group.definition && (b['model_transform'] ? same_numbers(wire_transform(edit*group.transformation*e.transformation),b['model_transform']) : same_numbers(sample.call(e,edit*group.transformation).map { |n| n*25.4 },b['sample_mm'])) }
@@ -171,7 +171,7 @@ module SUPipeProbe
     def unique_instances(args,dry)
       entities=targets(args['entity_ids'])
       editable(entities)
-      before=entities.map { |e| instance_snapshot(e,@model.edit_transform) }
+      before=entities.map { |e| instance_snapshot(e,edit_transform) }
       transforms=entities.map { |e| e.transformation.to_a }
       data=checked('dry_run'=>dry,'undoable'=>!dry,'before'=>before)
       return data if dry
@@ -180,7 +180,7 @@ module SUPipeProbe
         unless entities.zip(transforms).all? { |e,t| e.definition.instances.length == 1 && same_numbers(e.transformation.to_a,t) }
           fail_command('postcondition_failed','Definitions were not separated or transforms changed')
         end
-        data.merge('after'=>entities.map { |e| instance_snapshot(e,@model.edit_transform) })
+        data.merge('after'=>entities.map { |e| instance_snapshot(e,edit_transform) })
       end
     end
 
@@ -196,14 +196,14 @@ module SUPipeProbe
         fail_command('unsupported_profile','Use one face and only its boundary edges in a group')
       end
       face = faces.first
-      world = invertible(@model.edit_transform*group.transformation)
+      world = invertible(edit_transform*group.transformation)
       axes = [[1,0,0],[0,1,0],[0,0,1]].map { |v| Geom::Vector3d.new(v).transform(world) }
       lengths = axes.map { |v| Math.sqrt(v.dot(v)) }
       uniform = lengths.all? { |n| (n-lengths[0]).abs <= lengths[0]*1.0e-8 } && axes.combination(2).all? { |a,b| a.dot(b).abs <= lengths[0]**2*1.0e-8 }
       fail_command('unsupported_profile_transform','Push/pull requires orthogonal uniform-scale geometry') unless uniform
       distance = finite_number(args['distance_mm'],-1_000_000,1_000_000)
       fail_command('invalid_arguments','Absolute distance must be at least 1 mm') if distance.abs < 1
-      data = checked('dry_run'=>dry,'undoable'=>!dry,'distance_mm'=>distance,'before'=>instance_snapshot(group,@model.edit_transform))
+      data = checked('dry_run'=>dry,'undoable'=>!dry,'distance_mm'=>distance,'before'=>instance_snapshot(group,edit_transform))
       return data if dry
       direction = face.normal.transform(world).to_a
       direction_length = Math.sqrt(direction.inject(0.0) { |s,n| s+n*n })
@@ -219,7 +219,7 @@ module SUPipeProbe
         unless !projections.empty? && same_numbers([projections.min,projections.max],[[0,distance].min,[0,distance].max])
           fail_command('postcondition_failed','Extrusion distance did not match requested model-space millimeters')
         end
-        data.merge('after'=>instance_snapshot(group,@model.edit_transform))
+        data.merge('after'=>instance_snapshot(group,edit_transform))
       end
     end
   end

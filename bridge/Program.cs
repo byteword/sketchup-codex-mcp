@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -53,7 +54,7 @@ namespace SketchUpPipeProbe
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
             heading.Dock = DockStyle.Fill;
-            heading.Text = "MCP 연결 대기 · 객체 검색 / 조회 / 생성·복제 / 명령 전달 (시험)";
+            heading.Text = "MCP 연결 대기 · AI 호출용 API 안내 / 직접 편집 도구는 byteword Tools";
             layout.Controls.Add(heading, 0, 0);
             grid.Dock = DockStyle.Fill;
             grid.ReadOnly = true;
@@ -100,9 +101,12 @@ namespace SketchUpPipeProbe
                 catch (Exception error) { Log("설정 복사 오류: " + error.Message); }
             };
             actions.Controls.Add(config);
+            var features = new Button { Text = "API 안내 / 검색", AutoSize = true, Height = 32 };
+            features.Click += delegate { ShowFeatures(); };
+            actions.Controls.Add(features);
             var addOns=new Button {Text="AddOns 설정 / 조회",AutoSize=true,Height=32};
             addOns.Click+=delegate {
-                try {using(var dialog=new AddOnForm(control.AddOns))dialog.ShowDialog(this);}
+                try {using(var dialog=new AddOnForm(control.AddOns,control.HeightViewer))dialog.ShowDialog(this);}
                 catch {MessageBox.Show(this,"애드온 또는 설정을 읽지 못했습니다. AddOns 파일과 사용자 설정을 확인하세요.","AddOns");}
             };
             actions.Controls.Add(addOns);
@@ -141,6 +145,48 @@ namespace SketchUpPipeProbe
             timer.Interval = 500;
             timer.Tick += delegate { RefreshPeers(); };
             FormClosing += delegate { closing = true; timer.Stop(); control.Dispose(); hub.Dispose(); };
+        }
+
+        void ShowFeatures()
+        {
+            using (var dialog = new Form { Text = "SketchUp MCP API 안내", Width = 960, Height = 700, MinimumSize = new Size(700,500), StartPosition = FormStartPosition.CenterParent, Font = Font })
+            {
+                var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, ColumnCount = 1, Padding = new Padding(16) };
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
+                layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute,76));
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
+                var search = new TextBox { Dock = DockStyle.Fill, AccessibleName = "기능 검색" };
+                var list = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill };
+                list.Columns.Add("category","카테고리"); list.Columns.Add("title","기능"); list.Columns.Add("access","종류");
+                list.Columns[0].FillWeight=30;list.Columns[1].FillWeight=55;list.Columns[2].FillWeight=15;
+                var prompt = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, AccessibleName = "채팅 요청 예시" };
+                var copy = new Button { Text = "요청 예시 복사", AutoSize = true, Enabled = false };
+                var tools = ToolCatalog.List().Cast<Dictionary<string,object>>().ToArray();
+                Action refresh = delegate {
+                    list.Rows.Clear();
+                    string query=search.Text.Trim();
+                    foreach (var tool in tools) {
+                        var entry=ToolPresentation.Entry((string)tool["name"]);
+                        string category=ToolPresentation.Category((string)entry["category"]);
+                        if(query.Length>0 && ((string)entry["title"]+" "+category+" "+(string)tool["name"]).IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
+                        var annotations=(Dictionary<string,object>)tool["annotations"];
+                        int row=list.Rows.Add(category,entry["title"],(bool)annotations["readOnlyHint"] ? "조회" : "실행·변경");
+                        list.Rows[row].Tag=entry;
+                    }
+                    list.ClearSelection();
+                    if(list.Rows.Count>0)list.Rows[0].Selected=true;
+                };
+                list.SelectionChanged += delegate {
+                    var entry=list.SelectedRows.Count==1 ? list.SelectedRows[0].Tag as Dictionary<string,object> : null;
+                    prompt.Text=entry==null ? "기능을 선택하고 요청 예시를 채팅에 붙여 넣으세요. 이 창에서는 모델을 변경하지 않습니다." : (string)entry["prompt"];
+                    copy.Enabled=entry!=null;
+                };
+                copy.Click += delegate { try { Clipboard.SetText(prompt.Text); } catch(Exception error) { MessageBox.Show(dialog,error.Message,"복사 오류"); } };
+                search.TextChanged += delegate { refresh(); };
+                layout.Controls.Add(search,0,0);layout.Controls.Add(list,0,1);layout.Controls.Add(prompt,0,2);layout.Controls.Add(copy,0,3);
+                dialog.Controls.Add(layout);refresh();dialog.ShowDialog(this);
+            }
         }
 
         Button CommandButton(string label, string method)

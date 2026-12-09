@@ -3,9 +3,14 @@ module SUPipeProbe
   module BatchCommands
     # Only commands whose complete model mutation uses operation(). Excludes
     # selection/camera/scenes, self-tests, nested batches, grants and file I/O.
-    METHODS=%w[update_entity_properties move_entities create_box duplicate_entities create_rectangle create_circle create_polyline rotate_entities scale_entities erase_entities group_entities make_unique push_pull manage_resource component create_geometry edit_geometry mirror_entities draw_geometry entity_attributes annotation edit_annotation solid_operation intersect_faces face_texture component_behavior].freeze
+    METHODS=%w[project_surface create_spiral create_bezier component_edit update_entity_properties move_entities create_box duplicate_entities create_rectangle create_circle create_polyline rotate_entities scale_entities erase_entities group_entities make_unique push_pull manage_resource component create_geometry edit_geometry mirror_entities draw_geometry entity_attributes annotation edit_annotation solid_operation intersect_faces face_texture component_behavior].freeze
     private
     def batch_clock; Process.clock_gettime(Process::CLOCK_MONOTONIC); end
+    def batch_budget(started,planner_started)
+      elapsed=batch_clock-started
+      native_elapsed=elapsed-(GeometryPlanner.wait_seconds-planner_started)
+      fail_command('batch_budget_exceeded','Batch exceeded four seconds of native work or thirty seconds total; entire batch rolled back') if native_elapsed>4 || elapsed>30
+    end
     def run_batch(args,dry)
       steps=args['steps']
       fail_command('invalid_arguments','Provide1..64 typed steps') unless steps.is_a?(Array) && steps.length.between?(1,64)
@@ -19,9 +24,9 @@ module SUPipeProbe
       end
       executor=InlineCommandExecutor.new(@model)
       execute=lambda do
-        started=batch_clock; results=[]
+        started=batch_clock; planner_started=GeometryPlanner.wait_seconds; results=[]
         steps.each_with_index do |step,index|
-          fail_command('batch_budget_exceeded','Four-second batch budget exceeded; entire batch rolled back') if batch_clock-started>4
+          batch_budget(started,planner_started)
           begin
             value=executor.call(step['method'],step['arguments'].merge('expected_context'=>args['expected_context'],'dry_run'=>dry))
           rescue StandardError => error
@@ -29,6 +34,7 @@ module SUPipeProbe
             code=error.is_a?(CommandError) ? error.code : 'api_error'
             fail_command('batch_step_failed','Step '+(index+1).to_s+' ('+step['method']+'): '+code+' / '+error.message.to_s[0,160])
           end
+          batch_budget(started,planner_started)
           results<<{'index'=>index+1,'method'=>step['method'],'created_ids'=>(value['created'] || []).map { |e| e['persistent_id'] },'no_change'=>value['no_change']==true}
           checked('results'=>results)
         end

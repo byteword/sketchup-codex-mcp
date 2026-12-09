@@ -1,6 +1,11 @@
 # encoding: UTF-8
 require 'json'
 require_relative 'creation_commands'
+require_relative 'target_context'
+require_relative 'component_support'
+require_relative 'shape_commands'
+require_relative 'component_edit'
+require_relative 'dynamic_components'
 require_relative 'basic_commands'
 require_relative 'raw_drawing'
 require_relative 'native_queries'
@@ -35,6 +40,11 @@ module SUPipeProbe
   # Every call runs synchronously on Panel's UI timer, never on a worker thread.
   class CommandExecutor
     include CreationCommands
+    include TargetContext
+    include ComponentSupport
+    include ShapeCommands
+    include ComponentEdit
+    include DynamicComponents
     include BasicCommands
     include RawDrawing
     include AttributeCommands
@@ -55,7 +65,7 @@ module SUPipeProbe
     include SlidingWindowCommands
     include LibraryPlanCommands
     include LibraryOperationCommands
-    METHODS = %w[set_selection set_view zoom update_entity_properties move_entities create_box duplicate_entities create_rectangle create_circle create_polyline rotate_entities scale_entities erase_entities group_entities make_unique push_pull run_self_test manage_resource component create_geometry edit_geometry mirror_entities configure_camera scene run_batch create_sliding_window apply_library_plan draw_geometry entity_attributes annotation edit_annotation solid_operation intersect_faces face_texture component_behavior configure_display export_view texture_resource view_preset style model_file classification].freeze
+    METHODS = %w[project_surface create_spiral create_bezier component_edit dynamic_component set_selection set_view zoom update_entity_properties move_entities create_box duplicate_entities create_rectangle create_circle create_polyline rotate_entities scale_entities erase_entities group_entities make_unique push_pull run_self_test manage_resource component create_geometry edit_geometry mirror_entities configure_camera scene run_batch create_sliding_window apply_library_plan draw_geometry entity_attributes annotation edit_annotation solid_operation intersect_faces face_texture component_behavior configure_display export_view texture_resource view_preset style model_file classification].freeze
     RESULT_LIMIT = 44_000
     MAX_SELECTION = 1000
 
@@ -64,12 +74,17 @@ module SUPipeProbe
     end
 
     def call(method, args)
+      clear_target_context
       fail_command('unknown_command', 'Unsupported command') unless METHODS.include?(method)
       validate_context(args['expected_context'])
       dry = args.fetch('dry_run', false)
       fail_command('invalid_arguments', 'dry_run must be boolean') unless dry == true || dry == false
+      prepare_target_context(method, args)
       @ui_updates=UiUpdateScope.validate(args.fetch('ui_updates','defer'))
       case method
+      when 'project_surface','create_spiral','create_bezier' then shape_build(args,dry,method)
+      when 'component_edit' then component_edit(args,dry)
+      when 'dynamic_component' then dynamic_component(args,dry)
       when 'set_selection' then selection(args, dry)
       when 'set_view' then camera_command(args, dry, true)
       when 'zoom' then camera_command(args, dry, false)
@@ -92,6 +107,8 @@ module SUPipeProbe
       when 'apply_library_plan' then apply_library_plan(args,dry)
       when 'style','model_file','classification','view_preset','configure_display','export_view','texture_resource','solid_operation','intersect_faces','face_texture','component_behavior','annotation','edit_annotation','entity_attributes','draw_geometry','manage_resource','component','create_geometry','edit_geometry','mirror_entities','configure_camera','scene' then send(method,args,dry)
       end
+    ensure
+      clear_target_context
     end
 
     private
@@ -119,7 +136,7 @@ module SUPipeProbe
 
     def targets(values, empty = false)
       ids(values, 25, empty)
-      parent = @model.active_entities.parent
+      parent = edit_entities.parent
       values.map do |id|
         entity = @model.find_entity_by_persistent_id(id.to_i)
         fail_command('entity_not_found', 'An entity is missing or no longer valid') unless entity && entity.valid?
@@ -132,12 +149,13 @@ module SUPipeProbe
     def editable(entities, unlocking = false)
       fail_command('entity_locked', 'Unlock the object in a separate command first') if !unlocking && entities.any? { |e| e.respond_to?(:locked?) && e.locked? }
       # Editing a child in a shared definition affects every occurrence of its parent.
-      if (@model.active_path || []).any? { |e| e.definition.instances.length > 1 }
+      if @edit_scope != 'definition' && edit_path.any? { |e| e.definition.instances.length > 1 }
         fail_command('shared_edit_context', 'Make the edit ancestors unique in SketchUp before changing their children')
       end
     end
 
     def checked(data)
+      data = data.merge('target_path' => context_ids) if @target_path
       fail_command('result_too_large', 'Use fewer targets; result would exceed the pipe budget') if JSON.generate(data).bytesize > RESULT_LIMIT
       data
     end
@@ -264,7 +282,7 @@ module SUPipeProbe
       unless delta.is_a?(Array) && delta.length == 3 && delta.all? { |v| v.is_a?(Numeric) && v.to_f.finite? && v.abs <= 1_000_000_000 }
         fail_command('invalid_arguments', 'delta_mm needs three finite numbers within +/- 1000000000 mm')
       end
-      edit = invertible(@model.edit_transform)
+      edit = invertible(edit_transform)
       vector = Geom::Vector3d.new(delta.map { |v| v.to_f / 25.4 }).transform(edit.inverse)
       translation = Geom::Transformation.translation(vector)
       before = entities.map { |e| position(e, edit) }

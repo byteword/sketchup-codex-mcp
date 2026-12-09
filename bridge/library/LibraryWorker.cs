@@ -53,6 +53,7 @@ namespace SketchUpPipeProbe
         [MethodImpl(MethodImplOptions.NoInlining)]
         static object Execute(Dictionary<string,object> request) {
             if(Lib.Str(request,"kind")=="addon")return AddOnScript.Execute(request);
+            if(Lib.Str(request,"kind")=="geometry")return GeometryEngine.Execute(request);
             int ms=Lib.Int(request,"timeout_ms",1000,10,5000);
             int memory=Lib.Int(request,"memory_mib",64,16,256);
             var engine=new Jint.Engine(options=>options.Strict().LimitRecursion(64).LimitMemory(memory*1024L*1024L)
@@ -157,7 +158,8 @@ check(output,0);return JSON.stringify(output);
                         await Task.Delay(20,token).ConfigureAwait(false);p.Refresh();
                     }
                     string text=await output.ConfigureAwait(false);await errors.ConfigureAwait(false);
-                    if(text.Length>196608)throw new LibraryFault("budget_exceeded","Worker result too large");
+                    int outputLimit=Lib.Str(request,"kind")=="geometry"?1048576:196608;
+                    if(text.Length>outputLimit)throw new LibraryFault("budget_exceeded","Worker result too large");
                     if(String.IsNullOrEmpty(text))throw new LibraryFault("script_failed","Script worker exited without a result");
                     var response=Lib.Parse(text);
                     if(!Lib.Bool(response,"ok")) {

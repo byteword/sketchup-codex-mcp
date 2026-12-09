@@ -144,7 +144,7 @@ module SUPipeProbe
       definition
     end
     def prevent_recursive_definition(definition)
-      ancestors=(@model.active_path || []).map(&:definition); seen={}; pending=[definition]; scanned=0
+      ancestors=edit_path.map(&:definition); seen={}; pending=[definition]; scanned=0
       until pending.empty?
         d=pending.pop; next if seen[d.entityID]; seen[d.entityID]=true
         fail_command('recursive_definition','Definition would reference an edit ancestor') if ancestors.include?(d)
@@ -189,7 +189,7 @@ module SUPipeProbe
           # Native explode also returns vertices/edge-uses and other topology
           # helpers. Only direct drawing children have usable collection paths.
           children=made.select do |e|
-            e.is_a?(Sketchup::Drawingelement) && e.valid? && e.parent==@model.active_entities.parent && e.persistent_id.to_i>0
+            e.is_a?(Sketchup::Drawingelement) && e.valid? && e.parent==edit_entities.parent && e.persistent_id.to_i>0
           end.uniq
           data['result_paths']=children.first(128).map { |e| context_ids+[e.persistent_id.to_s] }
           data['result_count']=children.length; data['paths_truncated']=children.length>128
@@ -201,18 +201,18 @@ module SUPipeProbe
             fail_command('postcondition_failed','Conversion changed the instance transform') unless same_numbers(instance.transformation.to_a,transform)
             instance.definition.name=o['name'] if o.key?('name'); instance
           end
-          data['created']=made.map { |e| instance_snapshot(e,@model.edit_transform) }
+          data['created']=made.map { |e| instance_snapshot(e,edit_transform) }
         when 'replace'
           before=entities.map { |e| e.transformation.to_a }
           entities.each { |e| e.definition=definition }
           fail_command('postcondition_failed','Replacement definition/transform did not match') unless entities.zip(before).all? { |e,t| e.definition==definition && same_numbers(e.transformation.to_a,t) }
-          data['after']=entities.map { |e| instance_snapshot(e,@model.edit_transform) }
+          data['after']=entities.map { |e| instance_snapshot(e,edit_transform) }
         when 'instantiate'
-          transform=invertible(@model.edit_transform).inverse*Geom::Transformation.translation(origin.map { |x| x/25.4 })
-          instance=@model.active_entities.add_instance(definition,transform); validate_created(instance,'ComponentInstance',[])
+          transform=invertible(edit_transform).inverse*Geom::Transformation.translation(origin.map { |x| x/25.4 })
+          instance=edit_entities.add_instance(definition,transform); validate_created(instance,'ComponentInstance',[])
           instance.layer=@model.layers[0]; instance.name=o.fetch('name',definition.name)
           fail_command('postcondition_failed','New instance definition/transform did not match') unless instance.definition==definition && same_numbers(instance.transformation.to_a,transform.to_a)
-          data['created']=[instance_snapshot(instance,@model.edit_transform)]
+          data['created']=[instance_snapshot(instance,edit_transform)]
         when 'metadata'
           definition.name=o['name'] if o.key?('name'); definition.description=o['description'] if o.key?('description')
           fail_command('postcondition_failed','Definition metadata did not match') if (o.key?('name') && definition.name!=o['name']) || (o.key?('description') && definition.description!=o['description'])

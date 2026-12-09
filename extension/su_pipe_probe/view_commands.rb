@@ -84,7 +84,7 @@ module SUPipeProbe
     def mirror_entities(args,dry)
       entities=targets(args['entity_ids']); editable(entities); pivot=vector(args['pivot_mm']); axis=args['axis']
       index=%w[X Y Z].index(axis); fail_command('invalid_arguments','Mirror axis must be X/Y/Z') unless index
-      factors=[1,1,1]; factors[index]=-1; edit=invertible(@model.edit_transform)
+      factors=[1,1,1]; factors[index]=-1; edit=invertible(edit_transform)
       world=Geom::Transformation.scaling(Geom::Point3d.new(pivot.map { |x| x/25.4 }),*factors)
       desired=entities.map { |e| invertible(edit.inverse*world*edit*e.transformation) }
       data=checked('dry_run'=>dry,'undoable'=>!dry,'axis'=>axis,'pivot_mm'=>pivot,'planned_local_transforms'=>desired.map { |t| wire_transform(t) },'matrix_translation_unit'=>'mm')

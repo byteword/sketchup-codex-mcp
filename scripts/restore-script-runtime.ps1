@@ -29,6 +29,7 @@ foreach($dep in $deps) {
 }
 $common=New-Object 'System.Collections.Generic.List[string]'
 $common.Add('shared\AddOnCatalog.cs')
+$common.Add('shared\HeightWorkflowCatalog.cs')
 $common.Add('/resource:shared\LibraryTools.json,ProbeRuntime.library-tools.json');$common.Add('shared\LibraryCatalog.cs');$common.Add('bridge\library\LibraryJson.cs')
 foreach($name in @('manifest','plan','operations','report','tests','package')) { $common.Add('/resource:docs\library-spec\'+$name+'.schema.json,ProbeRuntime.'+$name+'.schema.json') }
 [IO.File]::WriteAllLines((Join-Path $PWD 'dist/library-common.rsp'),$common)
@@ -38,8 +39,11 @@ foreach($name in @('manifest.json','inputs.schema.json','technique.js','tests.js
 foreach($name in @('manifest.json','inputs.schema.json','technique.js','tests.json')) { $resources.Add('/resource:docs\library-spec\example\face-texture/'+$name+',ProbeRuntime.texture.'+$name) }
 foreach($name in @('manifest.json','inputs.schema.json','technique.js','tests.json')) { $resources.Add('/resource:docs\library-spec\example\terrain-grid/'+$name+',ProbeRuntime.terrain.'+$name) }
 $gui=@($common)+@($resources)+@(
+ 'bridge\planning\GeometryEngine.cs','bridge\planning\GeometryHub.cs',
+ '/resource:bridge\planning\geometry.js,ProbeRuntime.geometry.js',
+ '/resource:bridge\planning\geometry-extra.js,ProbeRuntime.geometry-extra.js',
  '/reference:System.Security.dll',
- 'bridge\addons\AddOnService.cs','bridge\addons\AddOnScript.cs',
+ 'bridge\addons\AddOnService.cs','bridge\addons\AddOnScript.cs','bridge\addons\AddOnHeightService.cs',
  '/reference:dist\engine-deps\Jint.dll',
  '/reference:dist\engine-deps\Esprima.dll',
  '/reference:System.Numerics.dll',

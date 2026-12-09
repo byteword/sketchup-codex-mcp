@@ -1,0 +1,478 @@
+[
+  {
+    "id": "profile-ridge",
+    "method": "shape_project",
+    "arguments": [
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1000,
+          0,
+          0
+        ],
+        [
+          1000,
+          800,
+          0
+        ],
+        [
+          0,
+          800,
+          0
+        ]
+      ],
+      "profile",
+      {},
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          500,
+          0,
+          300
+        ],
+        [
+          1000,
+          0,
+          0
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "surface-seam",
+    "method": "shape_project",
+    "arguments": [
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1000,
+          0,
+          0
+        ],
+        [
+          1000,
+          800,
+          0
+        ],
+        [
+          0,
+          800,
+          0
+        ]
+      ],
+      "surface",
+      {},
+      [
+        [
+          [
+            0,
+            0,
+            100
+          ],
+          [
+            1000,
+            0,
+            300
+          ],
+          [
+            1000,
+            800,
+            300
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            100
+          ],
+          [
+            1000,
+            800,
+            300
+          ],
+          [
+            0,
+            800,
+            100
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "flat-spiral",
+    "method": "shape_spiral",
+    "arguments": [
+      {
+        "radius_start_mm": 100,
+        "radius_end_mm": 300,
+        "turns": 2,
+        "segments_per_turn": 16
+      }
+    ]
+  },
+  {
+    "id": "constant-slope",
+    "method": "shape_spiral",
+    "arguments": [
+      {
+        "radius_start_mm": 100,
+        "radius_end_mm": 200,
+        "slope_degrees": 30,
+        "segments_per_turn": 16
+      }
+    ]
+  },
+  {
+    "id": "chute",
+    "method": "shape_spiral",
+    "arguments": [
+      {
+        "kind": "ribbon",
+        "pitch_mm": 1000,
+        "segments_per_turn": 16,
+        "section_mm": [
+          [
+            -150,
+            100
+          ],
+          [
+            -100,
+            0
+          ],
+          [
+            100,
+            0
+          ],
+          [
+            150,
+            100
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "stairs",
+    "method": "shape_spiral",
+    "arguments": [
+      {
+        "kind": "stairs",
+        "pitch_mm": 3200,
+        "steps": 16,
+        "width_mm": 600,
+        "thickness_mm": 40,
+        "segments_per_turn": 16
+      }
+    ]
+  },
+  {
+    "id": "thread",
+    "method": "shape_spiral",
+    "arguments": [
+      {
+        "kind": "thread",
+        "radius_start_mm": 100,
+        "pitch_mm": 50,
+        "turns": 2,
+        "thread_depth_mm": 10,
+        "segments_per_turn": 16
+      }
+    ]
+  },
+  {
+    "id": "bezier-curve",
+    "method": "shape_bezier",
+    "arguments": [
+      "curve",
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          100,
+          200,
+          100
+        ],
+        [
+          200,
+          0,
+          0
+        ]
+      ],
+      {
+        "segments": 4
+      }
+    ]
+  },
+  {
+    "id": "bezier-patch",
+    "method": "shape_bezier",
+    "arguments": [
+      "surface",
+      [
+        [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1000,
+            0,
+            100
+          ]
+        ],
+        [
+          [
+            0,
+            1000,
+            100
+          ],
+          [
+            1000,
+            1000,
+            0
+          ]
+        ]
+      ],
+      {
+        "segments_u": 2,
+        "segments_v": 2
+      }
+    ]
+  },
+  {
+    "id": "incomplete-projection",
+    "method": "shape_project",
+    "arguments": [
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1000,
+          0,
+          0
+        ],
+        [
+          1000,
+          800,
+          0
+        ],
+        [
+          0,
+          800,
+          0
+        ]
+      ],
+      "surface",
+      {},
+      [
+        [
+          [
+            0,
+            0,
+            100
+          ],
+          [
+            1000,
+            0,
+            300
+          ],
+          [
+            1000,
+            800,
+            300
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "ambiguous-projection",
+    "method": "shape_project",
+    "arguments": [
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1000,
+          0,
+          0
+        ],
+        [
+          1000,
+          800,
+          0
+        ],
+        [
+          0,
+          800,
+          0
+        ]
+      ],
+      "surface",
+      {},
+      [
+        [
+          [
+            0,
+            0,
+            100
+          ],
+          [
+            1000,
+            0,
+            300
+          ],
+          [
+            1000,
+            800,
+            300
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            100
+          ],
+          [
+            1000,
+            800,
+            300
+          ],
+          [
+            0,
+            800,
+            100
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            100
+          ],
+          [
+            1000,
+            0,
+            300
+          ],
+          [
+            1000,
+            800,
+            300
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "wrong-direction",
+    "method": "shape_project",
+    "arguments": [
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1000,
+          0,
+          0
+        ],
+        [
+          1000,
+          800,
+          0
+        ],
+        [
+          0,
+          800,
+          0
+        ]
+      ],
+      "profile",
+      {
+        "direction": "down"
+      },
+      [
+        [
+          0,
+          0,
+          100
+        ],
+        [
+          1000,
+          0,
+          100
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "colliding-stairs",
+    "method": "shape_spiral",
+    "arguments": [
+      {
+        "kind": "stairs",
+        "pitch_mm": 100,
+        "steps": 16,
+        "thickness_mm": 40
+      }
+    ]
+  },
+  {
+    "id": "conflicting-rise",
+    "method": "shape_spiral",
+    "arguments": [
+      {
+        "pitch_mm": 100,
+        "slope_degrees": 30
+      }
+    ]
+  },
+  {
+    "id": "degenerate-bezier",
+    "method": "shape_bezier",
+    "arguments": [
+      "curve",
+      [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      {}
+    ]
+  }
+]

@@ -62,7 +62,8 @@ module SUPipeProbe
 
     attr_reader :state
 
-    def initialize
+    def initialize(name=NAME,max_frame=MAX_FRAME)
+      @name,@max_frame=name,max_frame
       @state = :closed
       @queue = []
       @input = ''.b
@@ -70,7 +71,7 @@ module SUPipeProbe
 
     def connect
       raise PipeError, 'Previous connection is still closing' unless @state == :closed
-      path = (NAME.encode('UTF-16LE').b + "\0\0".b)
+      path = (@name.encode('UTF-16LE').b + "\0\0".b)
       # OVERLAPPED + SECURITY_SQOS_PRESENT / SECURITY_IDENTIFICATION.
       @handle = Win32.CreateFileW(path, -1_073_741_824, 0, 0, 3, 0x40110000, 0)
       # Desired access is GENERIC_READ | GENERIC_WRITE = 0xC0000000.
@@ -87,7 +88,7 @@ module SUPipeProbe
     def send_message(message)
       raise PipeError, 'Pipe is not connected' unless @state == :connected
       data = JSON.generate(message).encode('UTF-8').b
-      raise PipeError, 'Frame too large' if data.bytesize > MAX_FRAME
+      raise PipeError, 'Frame too large' if data.bytesize > @max_frame
       raise PipeError, 'Output queue full' if @queue.length >= MAX_QUEUE
       @queue << data + "\n".b
     end
@@ -120,7 +121,7 @@ module SUPipeProbe
       16.times do
         index = @input.index("\n".b)
         break unless index
-        raise PipeError, 'Incoming frame too large' if index > MAX_FRAME
+        raise PipeError, 'Incoming frame too large' if index > @max_frame
         line = @input.slice!(0, index + 1).force_encoding('UTF-8')
         raise PipeError, 'Invalid UTF-8' unless line.valid_encoding?
         message = JSON.parse(line)
@@ -128,7 +129,7 @@ module SUPipeProbe
         messages << message
       end
       # This also bounds malicious delimiter-free input.
-      raise PipeError, 'Input buffer full' if @input.bytesize > MAX_FRAME * 2
+      raise PipeError, 'Input buffer full' if @input.bytesize > @max_frame * 2
       messages
     end
 

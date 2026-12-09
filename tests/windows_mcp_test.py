@@ -131,7 +131,7 @@ class WindowsMcpTests(unittest.TestCase):
     def rpc(self, method, params):
         self.request_id += 1
         self.send({'jsonrpc': '2.0', 'id': self.request_id, 'method': method, 'params': params})
-        result = self.lines.get(timeout=12)
+        result = self.lines.get(timeout=getattr(self, "response_timeout", 12))
         self.assertEqual(self.request_id, result['id'])
         self.assertNotIn('error', result)
         return result
@@ -270,6 +270,47 @@ class WindowsMcpTests(unittest.TestCase):
         self.assertTrue(preview['dry_run'])
         self.assertEqual(1,self.tool('sketchup_get_model_summary',self.target(0,True))['data']['top_level_entities']['total'])
         self.assertNotEqual(bad['command_id'],self.tool('sketchup_get_instance',self.target(0))['state']['next_command_id'])
+
+    def test_component_and_dynamic_routes_permission_preview_and_replay(self):
+        path=['1000','2000']
+        query=dict(self.target(0,True),instance_path=path)
+        initial=self.tool('sketchup_get_dynamic_component',query)['data']
+        self.assertFalse(initial['items'][0]['dynamic'])
+        args=self.command_args(instance_path=path,action='set_values',redraw=False,updates=[dict(name='LenX',value=254)])
+        self.assertEqual('authority_or_model_mismatch',self.tool('sketchup_dynamic_component',args,True)['status'])
+        self.command(grant=0)
+        preview=self.command_args(instance_path=path,action='set_values',redraw=False,updates=[dict(name='LenX',value=254)],dry_run=True)
+        self.assertEqual('preview',self.tool('sketchup_dynamic_component',preview)['result']['state'])
+        self.assertFalse(self.tool('sketchup_get_dynamic_component',query)['data']['items'][0]['dynamic'])
+        args=self.command_args(instance_path=path,action='set_values',redraw=False,updates=[dict(name='LenX',value=254)])
+        self.assertEqual('completed',self.tool('sketchup_dynamic_component',args)['result']['state'])
+        self.assertTrue(self.tool('sketchup_dynamic_component',args)['replayed'])
+        self.assertEqual(10,self.tool('sketchup_get_dynamic_component',query)['data']['items'][0]['effective_attributes']['lenx'])
+        edit=self.command_args(target_path=['1000'],entity_ids=['2000'],action='reset_scale',options={})
+        self.assertEqual('completed',self.tool('sketchup_component_edit',edit)['result']['state'])
+        self.assertTrue(self.tool('sketchup_component_edit',edit)['replayed'])
+        other=self.tool('sketchup_get_dynamic_component',dict(self.target(1,True),instance_path=['1001','2001']))['data']
+        self.assertFalse(other['items'][0]['dynamic'])
+
+    def test_shape_tools_projection_spiral_bezier_preview_and_replay(self):
+        options=dict(outline_mm=[[0,0,0],[1000,0,0],[1000,800,0],[0,800,0]],profile_mm=[[0,0,100],[1000,0,200]])
+        args=self.command_args(name='Projected roof',options=options)
+        self.assertEqual('authority_or_model_mismatch',self.tool('sketchup_project_surface',args,True)['status'])
+        self.command(grant=0)
+        before=self.tool('sketchup_get_model_summary',self.target(0,True))['data']['top_level_entities']['total']
+        preview=self.tool('sketchup_project_surface',self.command_args(name='Projected roof',options=options,dry_run=True))['result']['data']
+        self.assertEqual([1000,800,200],preview['planned']['bounds_mm']['max'])
+        self.assertEqual(before,self.tool('sketchup_get_model_summary',self.target(0,True))['data']['top_level_entities']['total'])
+        args=self.command_args(name='Projected roof',options=options)
+        result=self.tool('sketchup_project_surface',args)['result']['data']
+        self.assertEqual(1,len(result['created']))
+        self.assertTrue(self.tool('sketchup_project_surface',args)['replayed'])
+        spiral=self.tool('sketchup_create_spiral',self.command_args(name='Helix',options=dict(radius_start_mm=100,pitch_mm=300,segments_per_turn=16)))['result']['data']
+        self.assertEqual(17,spiral['planned']['point_count'])
+        curve=self.tool('sketchup_create_bezier',self.command_args(name='Bezier',options=dict(control_points_mm=[[0,0,0],[100,200,100],[200,0,0]],segments=12)))['result']['data']
+        self.assertEqual(13,curve['planned']['point_count'])
+        self.assertEqual(before+3,self.tool('sketchup_get_model_summary',self.target(0,True))['data']['top_level_entities']['total'])
+        self.assertEqual(before,self.tool('sketchup_get_model_summary',self.target(1,True))['data']['top_level_entities']['total'])
 
     def test_reads_route_to_exact_model_in_user_mode(self):
         for index in range(2):
@@ -454,6 +495,45 @@ class WindowsMcpTests(unittest.TestCase):
         self.assertEqual('block',items[0]['name'])
         next_result=self.tool('sketchup_run_batch',self.command_args(steps=steps))['result']['data']
         self.assertTrue(next_result['ui_update']['operation_closed'])
+
+    def test_nested_edits_route_with_permission_preview_and_replay(self):
+        fields = dict(target_path=['1000'], entity_ids=['2000'], properties={'name':'nested changed'})
+        denied = self.tool('sketchup_update_entity_properties', self.command_args(**fields), True)
+        self.assertEqual('authority_or_model_mismatch', denied['status'])
+        self.command(grant=0)
+        preview = self.tool('sketchup_update_entity_properties', self.command_args(dry_run=True, **fields))
+        self.assertEqual('preview', preview['result']['state'])
+        query = dict(self.target(0, True), parent_path=['1000'])
+        self.assertNotEqual('nested changed', self.tool('sketchup_get_children', query)['data']['items'][0]['name'])
+        args = self.command_args(**fields)
+        applied = self.tool('sketchup_update_entity_properties', args)
+        self.assertEqual(['1000'], applied['result']['data']['target_path'])
+        self.assertTrue(self.tool('sketchup_update_entity_properties', args)['replayed'])
+        child = self.tool('sketchup_get_children', query)['data']['items'][0]
+        self.assertEqual('nested changed', child['name'])
+        self.assertEqual(['1000','2000'], child['instance_path'])
+        moved = self.tool('sketchup_move_entities', self.command_args(target_path=['1000'], entity_ids=['2000'], delta_mm=[100,200,300]))
+        self.assertEqual([100,200,300], moved['result']['data']['after'][0]['model_origin_mm'])
+        copied = self.tool('sketchup_duplicate_entities', self.command_args(target_path=['1000'], entity_ids=['2000'], delta_mm=[400,0,0]))
+        self.assertEqual(['1000'], copied['result']['data']['created'][0]['parent_path'])
+        selection = self.tool('sketchup_get_selection_info', self.target(0, True))['data']
+        self.assertEqual('1000', selection['items'][0]['persistent_id'])
+        self.assertEqual([], selection['edit_context']['path'])
+        bad = self.tool('sketchup_move_entities', self.command_args(target_path=['999'], entity_ids=['2000'], delta_mm=[1,0,0]), True)
+        self.assertEqual('target_path_mismatch', bad['status'])
+
+    def test_numeric_command_waits_beyond_both_legacy_response_deadlines(self):
+        self.response_timeout = 25
+        self.command(grant=0, execution_delay=16)
+        args = self.command_args(name="Slow numeric result", options={"segments_per_turn":12})
+        started = time.monotonic()
+        result = self.tool('sketchup_create_spiral', args)
+        self.assertEqual('completed', result['result']['state'])
+        self.assertGreaterEqual(time.monotonic()-started,16)
+        self.command(execution_delay=0)
+        replay = self.tool('sketchup_create_spiral', args)
+        self.assertTrue(replay['replayed'])
+        self.assertEqual(result['result'],replay['result'])
 
     def command_args(self, **fields):
         state = self.tool('sketchup_get_instance', self.target(0))['state']

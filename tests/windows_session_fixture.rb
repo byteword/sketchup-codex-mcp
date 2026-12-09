@@ -6,6 +6,7 @@ require_relative '../extension/su_pipe_probe/session'
 require_relative '../extension/su_pipe_probe/version'
 require_relative '../extension/su_pipe_probe/model_reader'
 require_relative 'support/sliding_window_double'
+require_relative 'support/component_double'
 require_relative '../extension/su_pipe_probe/model_identity'
 module UI
   def self.refresh_inspectors; nil; end
@@ -14,6 +15,7 @@ $stdout.sync = true
 control_path = ARGV.fetch(0)
 clients, sessions, metadata, identities = [], [], [], []
 clock = 0.0
+execution_delay = 0.0
 2.times do |index|
   client = SUPipeProbe::PipeClient.new
   model = SlidingWindowDouble::Model.new
@@ -31,7 +33,7 @@ clock = 0.0
   session = SUPipeProbe::Session.new(lambda { |m| client.send_message(m) },
     lambda { data['model_id'] = identity.id_for(model); data },
     lambda { clock }, lambda { |method, args| SUPipeProbe::ModelReader.new(model).call(method, args).merge('instance_index'=>index, 'method'=>method) },
-    lambda { |method, args| (method=='create_sliding_window' ? SlidingWindowDouble::Executor : SUPipeProbe::CommandExecutor).new(model).call(method, args) })
+    lambda { |method, args| sleep execution_delay if execution_delay>0; (method=='create_sliding_window' ? SlidingWindowDouble::Executor : SUPipeProbe::CommandExecutor).new(model).call(method, args) })
   deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
   begin
     client.connect
@@ -64,6 +66,7 @@ begin
     if command['sequence'] != sequence
       sequence = command['sequence']
       break if command['stop']
+      execution_delay=command['execution_delay'].to_f if command.key?('execution_delay')
       clock = command['clock'].to_f if command.key?('clock')
       sessions[command['grant']].grant if command.key?('grant')
       sessions[command['emergency_stop']].emergency_stop if command.key?('emergency_stop')

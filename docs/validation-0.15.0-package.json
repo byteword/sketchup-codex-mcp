@@ -1,0 +1,21 @@
+{
+  "release": "0.15.0",
+  "runtime_file_count": 5,
+  "addon_file_count": 5,
+  "source_bytes_match": true,
+  "sha256sums_match": true,
+  "packages": [
+    {
+      "file": "sketchup-codex-mcp-0.15.0-test.zip",
+      "sha256": "c081b673dc1ecc1adcf4c2e964b9908504121167ba098bcc5a62874351b35331"
+    },
+    {
+      "file": "probe-addons-vworld-0.3.0.zip",
+      "sha256": "1a3f1e9a0c33643b360e3edd87b037d3f8d0bd51e438060cc67ad26cba146876"
+    },
+    {
+      "file": "vworld-height-0.15.0.probe-techpack",
+      "sha256": "7d4ca8b9ad60948e4aac3f7f77c1571019604b1232733e430861665cc363fb1e"
+    }
+  ]
+}

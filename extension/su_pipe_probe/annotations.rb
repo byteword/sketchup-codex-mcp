@@ -8,7 +8,7 @@ module SUPipeProbe
     end
     def direct_drawing(id,types=nil)
       ids([id]);entity=@model.find_entity_by_persistent_id(id.to_i)
-      fail_command('entity_context_mismatch','Choose a valid direct entity in the current edit context') unless entity && entity.valid? && entity.parent==@model.active_entities.parent && entity.is_a?(Sketchup::Drawingelement)
+      fail_command('entity_context_mismatch','Choose a valid direct entity in the current edit context') unless entity && entity.valid? && entity.parent==edit_entities.parent && entity.is_a?(Sketchup::Drawingelement)
       fail_command('unsupported_entity','Unexpected entity type') if types && !types.include?(entity.typename)
       editable([entity]);entity
     end

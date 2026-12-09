@@ -11,6 +11,8 @@ namespace SketchUpPipeProbe
         public static bool Contains(string name) { return Array.IndexOf(Names, name) >= 0 || ToolkitCatalog.Contains(name) || BatchCatalog.Contains(name); }
         public static bool IsWrite(string name) { return ToolkitCatalog.Contains(name) ? ToolkitCatalog.IsWrite(name) : Contains(name) && name != "sketchup_get_command_result"; }
         public static string Method(string name) { return name.Substring("sketchup_".Length); }
+        static bool SupportsTargetPath(string name)
+        { return Array.IndexOf(new[] { "sketchup_update_entity_properties", "sketchup_move_entities", "sketchup_rotate_entities", "sketchup_scale_entities", "sketchup_duplicate_entities", "sketchup_erase_entities", "sketchup_make_unique", "sketchup_group_entities", "sketchup_create_box" }, name) >= 0; }
         static object Text(int maximum, int minimum = 1) { return new { type = "string", minLength = minimum, maxLength = maximum }; }
         static object Ids(int maximum) { return new { type = "array", maxItems = maximum, uniqueItems = true, items = new { type = "string", pattern = "^[1-9][0-9]{0,18}$" } }; }
         static object Choice(params string[] choices) { return new Dictionary<string, object> { { "type", "string" }, { "enum", choices } }; }
@@ -24,6 +26,8 @@ namespace SketchUpPipeProbe
             };
             if (!IsWrite(name)) return fields;
             fields["expected_context"] = Ids(32);
+            if (SupportsTargetPath(name)) fields["edit_scope"] = new { type = "string", @enum = new[] { "unique", "definition" }, @default = "unique", description = "definition explicitly edits all occurrences of shared target ancestors; requires target_path. Locked occurrences are rejected." };
+            if (SupportsTargetPath(name)) fields["target_path"] = new { type = "array", maxItems = 32, uniqueItems = true, items = new { type = "string", pattern = "^[1-9][0-9]{0,18}$" }, description = "Optional absolute parent instance path from discovery, root=[]. Operate on its direct children without opening/exploding parents. Requires UI at root and expected_context=[]. Locked occurrences are rejected. Shared ancestors require edit_scope=definition to affect all occurrences, or make_unique outer ancestors first and refresh paths. Omit for existing current-context behavior." };
             fields["dry_run"] = new { type = "boolean", @default = false, description = "Validate and preview only; consumes this command ID. Execution requires a fresh next_command_id." };
             fields["ui_updates"] = new { type = "string", @enum = new[] { "defer", "normal" }, @default = "defer", description = "For native model operations: defer suppresses intermediate UI/Outliner updates until commit/abort and requests one final redraw/inspector refresh. normal allows normal updates. No persistent UI freeze or tray visibility changes. Ignored for selection/camera/scenes." };
             switch (name)
@@ -76,6 +80,8 @@ namespace SketchUpPipeProbe
                 var fields = Fields(name);
                 var required = new List<string>(fields.Keys);
                 required.Remove("dry_run");
+                required.Remove("target_path");
+                required.Remove("edit_scope");
                 required.Remove("segments");
                 required.Remove("suite");
                 required.Remove("ui_updates");
@@ -101,6 +107,7 @@ namespace SketchUpPipeProbe
                     case "sketchup_push_pull": detail = "Extrude a unique single-face group along its normal by signed distance_mm, absolute1..1000000. Requires orthogonal uniform world scale. " + detail; break;
                     case "sketchup_run_self_test": detail = "Run a fixed fast native geometry/query/edit smoke suite (features2019 separately checks raw drawing, dimensions, sections, attributes, metrics and Boolean direction; all retains the previous core+extended suite) with one local permission grant and one command ID. confirm_test_model=true and expected_context=[] required. Only temporary test geometry is changed, within one operation that is aborted; restores selection/camera. Read data.passed, checks, cleanup_verified, duration_ms. Individual Undo and model lifecycle are not tested. Cooperative4s budget, stops on first failure. No retries; after timeout query command result. dry_run lists checks without running."; break;
                 }
+                if (SupportsTargetPath(name)) detail += " Optional target_path edits nested children while keeping all parent groups/components intact; use the UI model root and expected_context=[]. Coordinates remain model-axis mm.";
                 result.Add(new { name = name, description = name + ": " + detail,
                     inputSchema = new { type = "object", properties = fields, required = required.ToArray(), additionalProperties = false },
                     annotations = new { readOnlyHint = !IsWrite(name), destructiveHint = name == "sketchup_erase_entities", idempotentHint = true, openWorldHint = false } });
@@ -162,7 +169,7 @@ namespace SketchUpPipeProbe
             if (args == null) throw new ArgumentException("arguments must be an object");
             var fields = Fields(name);
             foreach (string key in fields.Keys)
-                if (key != "dry_run" && key != "segments" && key != "suite" && key != "ui_updates" && !args.ContainsKey(key)) throw new ArgumentException("Missing argument: " + key);
+                if (key != "edit_scope" && key != "target_path" && key != "dry_run" && key != "segments" && key != "suite" && key != "ui_updates" && !args.ContainsKey(key)) throw new ArgumentException("Missing argument: " + key);
             foreach (var pair in args)
             {
                 if (!fields.ContainsKey(pair.Key)) throw new ArgumentException("Unexpected argument: " + pair.Key);
@@ -175,7 +182,8 @@ namespace SketchUpPipeProbe
                     case "command_id":
                         if (!(pair.Value is string) || !Regex.IsMatch((string)pair.Value, "\\A[0-9a-fA-F-]{36}:[1-9][0-9]{0,9}\\z")) throw new ArgumentException("Invalid command ID");
                         break;
-                    case "expected_context": ValidateIds(pair.Value, 32); break;
+                    case "edit_scope": ValidateChoice(pair.Value, "unique", "definition"); break;
+                    case "expected_context": case "target_path": ValidateIds(pair.Value, 32); break;
                     case "entity_ids": ValidateIds(pair.Value, 25); break;
                     case "dry_run": if (!(pair.Value is bool)) throw new ArgumentException("dry_run must be boolean"); break;
                     case "mode": ValidateChoice(pair.Value, "replace", "add", "remove", "clear"); break;

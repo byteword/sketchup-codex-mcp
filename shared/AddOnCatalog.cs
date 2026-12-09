@@ -5,10 +5,10 @@ namespace SketchUpPipeProbe
 {
     public static class AddOnCatalog
     {
-        public static bool Contains(string name) {return name=="sketchup_addon_list" || name=="sketchup_addon_query";}
+        public static bool Contains(string name) {return name=="sketchup_addon_list" || name=="sketchup_addon_query" || name==HeightWorkflowCatalog.Name;}
         public static object[] List() {
             var id=new {type="string",pattern="^[a-z][a-z0-9-]{0,39}$",maxLength=40};
-            return new object[] {
+            return new object[] {HeightWorkflowCatalog.Tool(),
                 new {name="sketchup_addon_list",description="List installed source add-ons, activation/configuration status and query fields. No credentials returned. No SketchUp connection needed.",
                     inputSchema=new {type="object",properties=new {},additionalProperties=false},
                     annotations=new {readOnlyHint=true,destructiveHint=false,idempotentHint=true,openWorldHint=false}},
@@ -19,6 +19,7 @@ namespace SketchUpPipeProbe
         }
         public static void Validate(string name,Dictionary<string,object> args) {
             if(args==null)throw new ArgumentException("Expected arguments");
+            if(name==HeightWorkflowCatalog.Name){HeightWorkflowCatalog.Validate(args);return;}
             if(name=="sketchup_addon_list") {if(args.Count!=0)throw new ArgumentException("No arguments expected");return;}
             if(args.Count!=2 || !args.ContainsKey("inputs"))throw new ArgumentException("Expected addon_id and inputs");
             Lib.Id(args,"addon_id","[a-z][a-z0-9-]{0,39}");Lib.Obj(args["inputs"]);

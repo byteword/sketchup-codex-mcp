@@ -81,11 +81,16 @@ module SUPipeProbe
       end
     end
     def component_behavior(args,dry)
-      root_edit!;action=args['action']
+      if @target_path
+        editable([])
+      else
+        root_edit!
+      end
+      action=args['action']
       if action=='configure'
         o=options(args,%w[definition_id affect_all_instances],%w[is2d cuts_opening always_face_camera shadows_face_sun snapto no_scale_mask])
         fail_command('invalid_arguments','Definition behavior affects all instances; acknowledge explicitly') unless o['affect_all_instances']==true
-        definition=definition_by_id(o['definition_id']);behavior=definition.behavior;keys=o.keys-%w[definition_id affect_all_instances]
+        definition=definition_by_id(o['definition_id']);definitions_editable!([definition]);behavior=definition.behavior;keys=o.keys-%w[definition_id affect_all_instances]
         fail_command('invalid_arguments','No behavior properties') if keys.empty?
         definition.instances.each { |e| editable([e]) }
         keys.each do |k|

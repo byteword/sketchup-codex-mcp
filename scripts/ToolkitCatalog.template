@@ -54,7 +54,7 @@ namespace SketchUpPipeProbe
     public static class BatchCatalog
     {
         const string Name="sketchup_run_batch";
-        static readonly string[] Methods={"update_entity_properties","move_entities","create_box","duplicate_entities","create_rectangle","create_circle","create_polyline","rotate_entities","scale_entities","erase_entities","group_entities","make_unique","push_pull","manage_resource","component","create_geometry","edit_geometry","mirror_entities","draw_geometry","entity_attributes","annotation","edit_annotation","solid_operation","intersect_faces","face_texture","component_behavior"};
+        static readonly string[] Methods={"project_surface", "create_spiral", "create_bezier", "component_edit","update_entity_properties","move_entities","create_box","duplicate_entities","create_rectangle","create_circle","create_polyline","rotate_entities","scale_entities","erase_entities","group_entities","make_unique","push_pull","manage_resource","component","create_geometry","edit_geometry","mirror_entities","draw_geometry","entity_attributes","annotation","edit_annotation","solid_operation","intersect_faces","face_texture","component_behavior"};
         static readonly string[] Common={"session_id","model_id","command_id","expected_context","dry_run","ui_updates"};
         public static bool Contains(string name) { return name==Name; }
         static Dictionary<string,object> Schema()

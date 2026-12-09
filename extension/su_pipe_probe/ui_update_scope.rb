@@ -2,7 +2,8 @@
 require 'json'
 module SUPipeProbe
   # Suppression belongs to one synchronous native operation. Never hold it
-  # across pipe requests/timer ticks or toggle Windows redraw/tray visibility.
+  # across asynchronous requests/timer ticks or toggle Windows redraw/tray visibility.
+  # The bounded numeric RPC is synchronous and never pumps UI events.
   class UiUpdateScope
     @active={}
     class << self

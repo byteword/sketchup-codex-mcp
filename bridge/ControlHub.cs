@@ -27,10 +27,14 @@ namespace SketchUpPipeProbe
 #endif
         public readonly ConcurrentDictionary<string, McpClientState> Clients = new ConcurrentDictionary<string, McpClientState>();
         readonly ConcurrentDictionary<string, NamedPipeServerStream> streams = new ConcurrentDictionary<string, NamedPipeServerStream>();
+        readonly ConcurrentDictionary<string,string> resumeOwners = new ConcurrentDictionary<string,string>();
         readonly PipeHub hub;
         readonly LibraryService library = new LibraryService();
         public readonly AddOnService AddOns = new AddOnService();
+        readonly AddOnHeightService heights;
+        readonly GeometryHub geometry;
         public string LibraryDirectory {get {return library.DirectoryPath;}}
+        public string HeightViewer(string addon){return heights.Viewer(addon);}
         readonly Action<string> log;
         readonly object sync = new object();
         NamedPipeServerStream listener;
@@ -43,6 +47,9 @@ namespace SketchUpPipeProbe
 
         public ControlHub(PipeHub pipeHub, Action<string> logger) {
             hub = pipeHub; log = logger;
+            heights=new AddOnHeightService(AddOns);
+            geometry=new GeometryHub(logger);
+            Wire.Observe(geometry.RunAsync(),error=>logger("Planner service: "+error.Message));
             hub.LibraryActivityProvider=library.ModelActivity;
             hub.EmergencyStopHandler=(session,model)=>library.StopModelJobs(session,model);
         }
@@ -84,8 +91,9 @@ namespace SketchUpPipeProbe
             }
         }
 
-        async Task ServeAsync(string owner, NamedPipeServerStream stream)
+        async Task ServeAsync(string connection, NamedPipeServerStream stream)
         {
+            string owner=connection,resumeKey=null;
             var calls = new ConcurrentDictionary<string, CancellationTokenSource>();
             var tasks = new List<Task>();
             var client = new McpClientState { Id = owner };
@@ -107,12 +115,17 @@ namespace SketchUpPipeProbe
                     if (!GetNamedPipeClientProcessId(stream.SafePipeHandle.DangerousGetHandle(), out pid))
                         throw new IOException("Cannot verify MCP adapter PID");
                     client.Pid = pid;
+                    string resume=JsonLines.Text(hello,"resume_token");
+                    if(resume.Length>0) {
+                        Guid parsed;if(resume.Length!=32 || !Guid.TryParseExact(resume,"N",out parsed))throw new IOException("Invalid resume token");
+                        resumeKey=pid+":"+resume;
+                    }
                     client.Name = JsonLines.Text(hello, "name");
                     client.Version = JsonLines.Text(hello, "version");
                     client.Protocol = JsonLines.Text(hello, "protocol");
                     if (client.Name.Length < 1 || client.Name.Length > 128 || client.Version.Length > 64 || client.Protocol.Length > 32)
                         throw new IOException("Invalid MCP client information");
-                    Clients[owner] = client;
+                    lock(sync){if(resumeKey!=null)owner=resumeOwners.GetOrAdd(resumeKey,connection);client.Id=owner;Clients[owner]=client;}
                     log("MCP connected: " + client.Name + " / PID " + pid);
                     await channel.SendAsync(new { type = "welcome", v = 1, client_id = owner }).ConfigureAwait(false);
                     string line;
@@ -151,14 +164,28 @@ namespace SketchUpPipeProbe
                 // C# 5 cannot await in finally. Cleanup still runs after every caught exit.
                 // Drain dispatch before release: a delayed start cannot follow release_owner.
                 try { await Task.WhenAll(tasks).ConfigureAwait(false); } catch (Exception) { }
-                foreach (Peer peer in hub.Peers.Values)
-                    Wire.Observe(peer.RequestAsync("release_owner", new Dictionary<string, object> { { "owner_id", owner } }, CancellationToken.None),
-                        error => log("MCP owner cleanup: " + error.Message));
-                McpClientState ignored;
-                Clients.TryRemove(owner, out ignored);
+                // A pipe interruption is different from an adapter process exit.
+                // Permit this exact OS-verified process/token to reconnect briefly.
+                // No command is resent, and another process cannot inherit control.
+                if(resumeKey!=null && !stopping) {
+                    for(int i=0;i<20;i++) {
+                        McpClientState replacement;
+                        if(Clients.TryGetValue(owner,out replacement) && !Object.ReferenceEquals(replacement,client))break;
+                        try {using(var process=System.Diagnostics.Process.GetProcessById((int)client.Pid)){if(process.HasExited)break;}}catch(ArgumentException){break;}
+                        await Task.Delay(250).ConfigureAwait(false);
+                    }
+                }
+                bool replaced;
+                lock(sync) {
+                    McpClientState current;replaced=Clients.TryGetValue(owner,out current) && !Object.ReferenceEquals(current,client);
+                    if(!replaced) {
+                        McpClientState ignored;Clients.TryRemove(owner,out ignored);string removedOwner;if(resumeKey!=null)resumeOwners.TryRemove(resumeKey,out removedOwner);
+                        foreach(Peer peer in hub.Peers.Values)Wire.Observe(peer.RequestAsync("release_owner",new Dictionary<string,object>{{"owner_id",owner}},CancellationToken.None),error=>log("MCP owner cleanup: "+error.Message));
+                    }
+                }
                 NamedPipeServerStream removed;
-                streams.TryRemove(owner, out removed);
-                log("MCP closed: " + client.Name + " / PID " + client.Pid);
+                streams.TryRemove(connection, out removed);
+                log((replaced?"MCP transport resumed: ":"MCP closed; owner released: ") + client.Name + " / PID " + client.Pid);
             }
         }
 
@@ -205,6 +232,21 @@ namespace SketchUpPipeProbe
         {
             ToolCatalog.Validate(name, args);
             token.ThrowIfCancellationRequested();
+            // Existing adapters already expose addon_query. Keep object-height
+            // workflows reachable while a newly installed adapter awaits restart.
+            if(name=="sketchup_addon_query" && Lib.Str(Lib.Obj(args["inputs"]),"operation","")=="height_workflow") {
+                var workflow=new Dictionary<string,object>(Lib.Obj(args["inputs"]));workflow.Remove("operation");
+                if(workflow.ContainsKey("addon_id"))throw new ArgumentException("Use the outer addon_id only");
+                workflow["addon_id"]=args["addon_id"];HeightWorkflowCatalog.Validate(workflow);args=workflow;name=HeightWorkflowCatalog.Name;
+            }
+            if(name==HeightWorkflowCatalog.Name) {
+                var output=await heights.HandleAsync(args,async (readMethod,readFields,ct)=>{
+                    Peer target;if(!hub.Peers.TryGetValue(Lib.Str(readFields,"session_id"),out target))throw new ArgumentException("Model instance disconnected");
+                    if(!new[]{"get_model_summary","get_entity_info","get_plan_snapshot"}.Contains(readMethod))throw new ArgumentException("Height workflow model reads only");
+                    return await target.RequestAsync(readMethod,readFields,ct).ConfigureAwait(false);
+                }).ConfigureAwait(false);
+                return ToolCatalog.Result(new {ok=true,data=output});
+            }
             if(name=="sketchup_addon_list")return ToolCatalog.Result(new {addons=AddOns.List()});
             if(name=="sketchup_addon_query") {
                 var result=Lib.Obj(await AddOns.QueryAsync(Lib.Str(args,"addon_id"),Lib.Obj(args["inputs"]),token).ConfigureAwait(false));
@@ -264,7 +306,9 @@ namespace SketchUpPipeProbe
 
         public void Dispose()
         {
+            geometry.Dispose();
             library.Dispose();
+            heights.Dispose();
             lock (sync)
             {
                 stopping = true;
